@@ -14,7 +14,7 @@
     "pretest:browser": "npm run build",
     "start": "node server.mjs",
     "test": "node --test tests/*.test.mjs && node tests/parity.mjs && node tests/compat.mjs && node tests/schedule-parity.mjs",
-    "test:browser": "node tests/browser.mjs && node tests/details-browser.mjs && node tests/sync-browser.mjs && node tests/focus-browser.mjs && node tests/react-list-browser.mjs && node tests/question-browser.mjs && node tests/attachment-preview-browser.mjs"
+    "test:browser": "node tests/browser.mjs && node tests/details-browser.mjs && node tests/sync-browser.mjs && node tests/focus-browser.mjs && node tests/react-list-browser.mjs && node tests/question-browser.mjs && node tests/attachment-preview-browser.mjs && node tests/focus-clues-browser.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

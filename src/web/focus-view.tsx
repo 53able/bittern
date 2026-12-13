@@ -1,10 +1,13 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { FocusState } from './focus.js'
+import type { ApiClient } from './api.js'
+import { FocusClues } from './focus-clues.js'
 import { FocusQuestion } from './focus-question.js'
 import { date } from './task-list.js'
 
-export function FocusPanel({state, back, end, userId}: {
+export function FocusPanel({state, back, end, userId, api}: {
   userId: number
+  api: ApiClient
   state: FocusState
   back: () => void
   end: (complete: boolean) => void
@@ -39,6 +42,8 @@ export function FocusPanel({state, back, end, userId}: {
         {open && task && state.generation && new URLSearchParams(location.search).get('questions') !== 'off' &&
           <FocusQuestion key={userId + ':' + state.generation} userId={userId} task={task}
             generation={state.generation} busy={busy}/>}
+        {open && task && state.generation && new URLSearchParams(location.search).get('clues') !== 'off' &&
+          <FocusClues key={'clues:' + userId + ':' + state.generation} api={api} task={task}/>}
         <p id="focusDue" className="focus-due" hidden={!deadline}>期限 <time dateTime={deadline}>{deadline}</time></p>
         <button type="button" id="focusDone" className="primary" disabled={busy} onClick={()=>end(true)}>{busy?'確認中…':'完了する'}</button>
       </div>
