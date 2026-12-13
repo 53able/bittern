@@ -8,6 +8,7 @@ import { createComments } from '../details/comments.js'
 import { createLabels } from '../details/labels.js'
 import { createNotifications } from '../details/notifications.js'
 import { authResponse, authRoutes, clientIpHeader, createAuth } from './auth.js'
+import { checkedAuthSecret } from './auth-secret.js'
 import type { Env, Task } from './context.js'
 import { createLookups, openDatabase } from './database.js'
 import { json, jsonLimit, pagination, reject } from './http.js'
@@ -25,6 +26,8 @@ export interface AppOptions {
 }
 
 export function createHonoApp({ dbPath = process.env.DB_PATH ?? '.data/db.sqlite', authSecret }: AppOptions) {
+  // Checked before the database is opened, so a bad secret never creates or migrates it.
+  checkedAuthSecret(authSecret)
   const db = openDatabase(dbPath)
   let auth
   try {

@@ -43,6 +43,17 @@ async function refused(secret: string | undefined, label: string) {
   }
 }
 
+test('createApp checks the secret before it creates or migrates the database', async () => {
+  const {createApp} = await import('../server.mts')
+  const dir = mkdtempSync(join(tmpdir(), 'bittern-secret-'))
+  try {
+    assert.throws(() => createApp({dbPath: join(dir, 'db.sqlite'), authSecret: 'x'.repeat(31)}), /BETTER_AUTH_SECRET/)
+    assert.ok(!existsSync(join(dir, 'db.sqlite')), 'the database must not be created')
+  } finally {
+    rmSync(dir, {recursive: true, force: true})
+  }
+})
+
 test('the server refuses to start without BETTER_AUTH_SECRET', () => refused(undefined, 'unset'))
 
 test('the server refuses to start with a secret shorter than 32 characters', () => refused('x'.repeat(31), 'short'))

@@ -113,7 +113,7 @@ ReactのAPI呼び出しは `src/web/rpc.ts` の `hc<ApiType>` を通ります。
 
 ### Hono の HTTP 契約
 
-`createApp({dbPath, authSecret})` は未起動の Node サーバーを返します。`authSecret` は32文字以上の署名用の値です。直接リクエストを検証する場合はビルド後の `dist/server/app.js` から `createHonoApp({dbPath: ':memory:', authSecret})` を呼び、返された app.request で確認し、最後に close() を呼びます。ルーターの変更時は [Hono 移行の検証記録](specs/003-hono/tasks.md) も参照してください。
+`createApp({dbPath, authSecret})` は未起動の Node サーバーを返します。`authSecret` は32文字以上の署名用の値で、DB を開く前に検査します（短い場合は DB を作らずに例外になります）。直接リクエストを検証する場合はビルド後の `dist/server/app.js` から `createHonoApp({dbPath: ':memory:', authSecret})` を呼び、返された app.request で確認し、最後に close() を呼びます。ルーターの変更時は [Hono 移行の検証記録](specs/003-hono/tasks.md) も参照してください。
 
 ### 検証
 
