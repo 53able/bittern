@@ -53,7 +53,14 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
     try {
       const message = await action(target ? new FormData(target) : new FormData())
       target?.reset()
-      await load()
+      // The change is done even if the list cannot be refreshed, so say both.
+      try {
+        await load()
+      } catch (error) {
+        if (error instanceof SessionExpired) throw error
+        notify((message ? message + '。' : '') + '一覧を更新できませんでした（' + errorMessage(error) + '）。開き直してください')
+        return
+      }
       if (message) notify(message)
     } catch (error) {
       failed(error)

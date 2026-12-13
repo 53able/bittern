@@ -66,11 +66,18 @@ try {
   await until(`document.querySelectorAll('#sessions li').length === 2`)
   assert.deepEqual([await userStatus(other), await userStatus(another)].toSorted(), [200, 401], 'exactly one other device was signed out')
   assert.equal(await userStatus(await pageToken()), 200)
+  // The list cannot be read back: the page still says the sign-out happened.
+  await evaluate(`(() => { const send = window.fetch; window.restoreFetch = () => { window.fetch = send };
+    window.fetch = (url, init) => String(url).includes('list-sessions') ? Promise.reject(new TypeError('offline')) : send(url, init)
+    return true })()`)
   await browser('click', '#revoke-others')
-  await notice('ほかの端末をログアウトしました')
+  await until(`[...document.querySelectorAll('#notice')].some(n => n.textContent.startsWith('ほかの端末をログアウトしました。一覧を更新できませんでした'))`)
+  await evaluate('(window.restoreFetch(), true)')
+  await browser('click', '#settings-close')
+  await openSettings()
   await until(`document.querySelectorAll('#sessions li').length === 1`)
   assert.deepEqual([await userStatus(other), await userStatus(another), await userStatus(await pageToken())], [401, 401, 200])
-  console.log('PASS the session list marks this device, signs out one other device, and signing out the others revokes their tokens')
+  console.log('PASS the session list marks this device, signs out one other device, and signing out the others revokes their tokens even when the list cannot be reloaded')
 
   const beforeChange = await pageToken()
   await browser('fill', '#password-form [name=current]', 'not-the-password')
