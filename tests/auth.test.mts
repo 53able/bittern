@@ -65,6 +65,29 @@ test('a new account signs in through /api/auth and its Bearer token opens /api/v
     'registration still creates the Inbox project')
 })
 
+test('a sign-up whose Inbox cannot be created leaves no account behind and can be retried', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'bittern-signup-'))
+  t.after(() => rmSync(dir, {recursive: true, force: true}))
+  const dbPath = join(dir, 'db.sqlite')
+  const {call} = await serve(t, dbPath)
+  const db = new DatabaseSync(dbPath)
+  t.after(() => db.close())
+  const body = {username: 'Retry', name: 'Retry', email: 'retry@example.org', password: 'demo-only-123'}
+  db.exec(`CREATE TRIGGER no_projects BEFORE INSERT ON projects BEGIN SELECT RAISE(ABORT, 'no projects'); END`)
+  const failed = await call('/api/auth/sign-up/email', {body})
+  assert.equal(failed.status, 500, JSON.stringify(failed.body))
+  for (const table of ['users', 'account', 'session', 'projects']) {
+    assert.equal((db.prepare(`SELECT count(*) n FROM ${table}`).get() as {n: number}).n, 0, `${table} must be empty`)
+  }
+  db.exec('DROP TRIGGER no_projects')
+  const retried = await call('/api/auth/sign-up/email', {body})
+  assert.equal(retried.status, 200, JSON.stringify(retried.body))
+  const token = retried.headers.get('set-auth-token')
+  assert.ok(token)
+  const projects = await call('/api/v2/projects', {token})
+  assert.deepEqual(projects.body.items.map((project: {title: string}) => project.title), ['Inbox'])
+})
+
 test('the old /api/v2 authentication routes are gone', async t => {
   const {call} = await serve(t)
   await call('/api/auth/sign-up/email',

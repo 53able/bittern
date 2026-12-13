@@ -101,9 +101,18 @@ export function authOptions(db: DatabaseSync, secret: string) {
       },
     },
     databaseHooks: {
+      // better-auth runs this hook after it has written the user, account and session
+      // rows, outside their transaction. If the Inbox cannot be created, the user row is
+      // deleted (account, session and twoFactor follow by ON DELETE CASCADE) so no account
+      // is left without its Inbox and the same sign-up can be tried again.
       user: {create: {after: async (user: {id: string}) => {
-        db.prepare('INSERT INTO projects (owner_id, value) VALUES (?, ?)')
-          .run(Number(user.id), JSON.stringify(updatedProject({title: 'Inbox'}, now)))
+        try {
+          db.prepare('INSERT INTO projects (owner_id, value) VALUES (?, ?)')
+            .run(Number(user.id), JSON.stringify(updatedProject({title: 'Inbox'}, now)))
+        } catch (error) {
+          db.prepare('DELETE FROM users WHERE id = ?').run(Number(user.id))
+          throw error
+        }
       }}},
     },
     advanced: {
