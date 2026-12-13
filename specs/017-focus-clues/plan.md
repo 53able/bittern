@@ -27,6 +27,8 @@ Spec: ./spec.md
 - `package.json` — `test:browser` に上記テストを追加する。
 - `README.md` — 集中モードの節に手がかり欄と `?clues=off` を追記する。
 
+実装時に、`src/web/app.tsx`（API の受け渡し）、`src/web/models.ts`（関連タスクの `done` の型）、`src/web/details.tsx`（関係名の export）も変更した。挙動は変えていない。理由は results.md に記録した。
+
 ## Feature flag
 
 `?clues=off`（URL パラメーター）。既存の `?questions=off` と同じ形式で、問題があれば利用者が個別に止められる。
