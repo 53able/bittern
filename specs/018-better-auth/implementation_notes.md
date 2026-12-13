@@ -157,3 +157,13 @@
   - N7 `database.ts` の DDL が失敗したとき ROLLBACK・close しない → 起動は失敗してプロセスが終わる。DB の内容は変わらない。
   - N8 `/api/auth` に `Cache-Control: no-store` が無い → 応答に検証子が無く、ループバックの Host にしか応えない。別の作業で全 API にまとめて付ける方がよい。
 - 修正後: `npm run check` 106件成功、`docs/*.json` の差分なし、`npm run test:browser` 8本すべて成功（52 PASS）。
+
+## レビュー対応（PR #7 のコードレビュー: REQUEST_CHANGES、blocker 3・suggestion 3）
+利用者の指示で6件すべて直した。それぞれ回帰テストを足し、5件は修正を外すとテストが失敗することを確かめた（6件目は画面のバンドルで外せないため未確認）。
+- blocker 1: パスワード変更の応答を待つ間にログアウトすると、遅れて届いたトークンで再びログイン状態になった。設定の要求は送信時のトークンを覚え、応答時に変わっていれば応答を捨て、そのトークンのセッションをサーバー側でログアウトする（`settingsRequest`）。一覧の取得も同じ検査をする。`tests/rpc-client.test.mts`。
+- blocker 2: Inbox の作成だけが失敗すると、ユーザー・account・session が残り、同じ内容で再登録できなかった。better-auth の after フックは登録のトランザクションの外で走るため、失敗したら users の行を消して（account・session・twoFactor は ON DELETE CASCADE で消える）例外を投げ直す。`tests/auth.test.mts` でトリガーにより失敗させ、表が空になることと再登録できることを確かめる。
+- blocker 3: 移行前の写しが umask に従い 0644 になっていた。`VACUUM INTO` は空の既存ファイルに書き込みその権限を保つので、先に 0600 で作る。`tests/auth-migration.test.mts`。
+- suggestion: 同時起動で移行後の内容が `pre-018` の名前で残りうる → 写しの `user_version` を確かめ、移行済みなら消す（`backUpBeforeMigration`）。単体の試験と、2プロセス同時起動の試験で全写しが version 0 であることを確かめる。
+- suggestion: `createApp()` を直接呼ぶと、短いシークレットでも DB を作って移行してから例外になった → `createHonoApp` で DB を開く前に検査する。`tests/auth-secret.test.mts`。
+- suggestion: 変更は成功したのに一覧の再取得に失敗するとエラーだけが出た → 成功の文言に続けて「一覧を更新できませんでした」を出す。期限切れ（SessionExpired）は従来どおりログイン画面へ戻す。`tests/account-browser.mts`。
+- 修正後: `npm run check` 110件成功、`docs/*.json` の差分なし、`npm run test:browser` 8本すべて成功（52 PASS）。
