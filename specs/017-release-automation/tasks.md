@@ -3,31 +3,31 @@ Execution mode: single-session（既定）。T1〜T8 は合計15ファイル程�
 
 ## T1: 来歴テストに新しいトップレベル項目を許可する
 - [x] Status
-- Done when: `tests/provenance.test.mjs` の `knownTopLevel` に `.github`、`release-please-config.json`、`.release-please-manifest.json`、`CHANGELOG.md` があり、`npm test` が成功する
+- Done when: `tests/provenance.test.mts` の `knownTopLevel` に `.github`、`release-please-config.json`、`.release-please-manifest.json`、`CHANGELOG.md` があり、`npm test` が成功する
 - Depends on: none
-- Files: `tests/provenance.test.mjs`
+- Files: `tests/provenance.test.mts`
 - Verify: `npm test`
 
 ## T2: PR タイトルの検査スクリプトを作る
 - [x] Status
-- Done when: `node --test tests/release.test.mjs` が成功する。このテストは `feat: x`、`fix(api): x`、`feat!: x`、`fix!: x`、`docs: 日本語の要約`、`chore(main): release 0.2.0` が通り、`Add x`、`feature: x`、`feat:x`、`feat: `、`docs!: x`、`[bittern-icon] PR-00: x` が落ちることを確かめる
+- Done when: `node --test tests/release.test.mts` が成功する。このテストは `feat: x`、`fix(api): x`、`feat!: x`、`fix!: x`、`docs: 日本語の要約`、`chore(main): release 0.2.0` が通り、`Add x`、`feature: x`、`feat:x`、`feat: `、`docs!: x`、`[bittern-icon] PR-00: x` が落ちることを確かめる
 - Depends on: none
-- Files: `scripts/check-pr-title.mts`, `tests/release.test.mjs`
-- Verify: `node --test tests/release.test.mjs && node scripts/check-pr-title.mts 'ci: x' && ! node scripts/check-pr-title.mts 'Add x'`
+- Files: `scripts/check-pr-title.mts`, `tests/release.test.mts`
+- Verify: `node --test tests/release.test.mts && node scripts/check-pr-title.mts 'ci: x' && ! node scripts/check-pr-title.mts 'Add x'`
 
 ## T3: Release 欠落の監査スクリプトを作る
 - [x] Status
-- Done when: `node --test tests/release.test.mjs` が成功する。このテストは fixture の GraphQL 応答で、20時間以上経ち Release の無い `vX.Y.Z` tag だけが報告され、20時間未満・Release あり・`legacy/initial` のような版でない tag・`+09:00` 付きの tagger 日時が正しく扱われ、件数が100を超えると上限超過として扱われることを確かめる
+- Done when: `node --test tests/release.test.mts` が成功する。このテストは fixture の GraphQL 応答で、20時間以上経ち Release の無い `vX.Y.Z` tag だけが報告され、20時間未満・Release あり・`legacy/initial` のような版でない tag・`+09:00` 付きの tagger 日時が正しく扱われ、件数が100を超えると上限超過として扱われることを確かめる
 - Depends on: none
-- Files: `scripts/release-audit.mts`, `tests/release.test.mjs`
-- Verify: `node --test tests/release.test.mjs`
+- Files: `scripts/release-audit.mts`, `tests/release.test.mts`
+- Verify: `node --test tests/release.test.mts`
 
 ## T4: release-please の設定と起点の版を入れる
 - [x] Status
-- Done when: `node --test tests/release.test.mjs` が成功する。このテストは、設定の `release-type` が `node`、`bootstrap-sha` が `9ffc94f950a065d0e7b5ba92898c04605439b2be`、`bump-minor-pre-major` が true、表示する節が `feat`（機能）と `fix`（修正）だけで、manifest・`package.json`・`package-lock.json` のルートの版がすべて `0.1.0` で一致することを確かめる
+- Done when: `node --test tests/release.test.mts` が成功する。このテストは、設定の `release-type` が `node`、`bootstrap-sha` が `9ffc94f950a065d0e7b5ba92898c04605439b2be`、`bump-minor-pre-major` が true、表示する節が `feat`（機能）と `fix`（修正）だけで、manifest・`package.json`・`package-lock.json` のルートの版がすべて `0.1.0` で一致することを確かめる
 - Depends on: T1
-- Files: `release-please-config.json`, `.release-please-manifest.json`, `package.json`, `package-lock.json`, `tests/release.test.mjs`
-- Verify: `node --test tests/release.test.mjs && git diff package-lock.json`（ルートの `version` 2行の追加と、npm によるルートの `license` キーの位置の移動だけ。依存の項目は変わらない）
+- Files: `release-please-config.json`, `.release-please-manifest.json`, `package.json`, `package-lock.json`, `tests/release.test.mts`
+- Verify: `node --test tests/release.test.mts && git diff package-lock.json`（ルートの `version` 2行の追加と、npm によるルートの `license` キーの位置の移動だけ。依存の項目は変わらない）
 
 ## T5: PR 検査の workflow を作る
 - [x] Status
@@ -105,4 +105,4 @@ Execution mode: single-session（既定）。T1〜T8 は合計15ファイル程�
 | workflow 無効化で停止 | T8 |
 
 ## Parallel streams
-使わない。T2・T3 は独立だが、どちらも小さく `tests/release.test.mjs` を共有するため。
+使わない。T2・T3 は独立だが、どちらも小さく `tests/release.test.mts` を共有するため。

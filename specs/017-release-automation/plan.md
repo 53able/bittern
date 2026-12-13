@@ -2,7 +2,7 @@
 Spec: ./spec.md
 
 ## Approach
-- 沿う既存パターンは、Node の ESM スクリプト（`scripts/build.mjs`）と `node:test` のテスト（`tests/*.test.mjs`。`npm test` の glob で自動的に拾われる）。検査ロジックは `scripts/` に `.mts`（Node の型除去で直接実行する）で置き、関数を export して `tests/release.test.mjs` から呼ぶ。workflow はスクリプトを呼ぶだけの薄い層にする。手元の `npm run check` と CI が同じ検査を回すため。
+- 沿う既存パターンは、Node の ESM スクリプト（`scripts/build.mts`）と `node:test` のテスト（`tests/*.test.mts`。`npm test` の glob で自動的に拾われる）。検査ロジックは `scripts/` に `.mts`（Node の型除去で直接実行する）で置き、関数を export して `tests/release.test.mts` から呼ぶ。workflow はスクリプトを呼ぶだけの薄い層にする。手元の `npm run check` と CI が同じ検査を回すため。
 - release-please は `release-type: node` で動かす。`package.json` と `package-lock.json` の `version`、`CHANGELOG.md` を release-please 自身が更新する。設定は `bootstrap-sha: 9ffc94f950a065d0e7b5ba92898c04605439b2be`、manifest `"0.1.0"`、`bump-minor-pre-major: true`（0.x で破壊的変更を minor にする）、`bump-patch-for-minor-pre-major: false`、`include-v-in-tag: true`、`include-component-in-tag: false`。`changelog-sections` は `feat`→「機能」、`fix`→「修正」、`docs` `test` `chore` `ci` `refactor` を `hidden`。
 - 起点として `package.json` に `"version": "0.1.0"` を加え、`package-lock.json` のルート2か所の `version` を同じ値にする（`npm install --package-lock-only` で生成し、手で書かない）。
 - 必須チェックは `.github/workflows/pr-checks.yml` の3 job：`pr-title`、`typecheck`、`test`。トリガーは `pull_request`（opened / edited / synchronize / reopened）。`edited` はタイトル修正で再検査させるため。`pull_request_target` は使わない（fork の PR に secret を渡さない）。Node は `engines` の下限に合わせて 24 系を使う。
@@ -15,7 +15,7 @@ Spec: ./spec.md
 | 選択 | 採用理由 | 不採用案 | 切り替える条件 |
 | --- | --- | --- | --- |
 | release-please の `node` 型 | `package.json` と `package-lock.json` を標準で更新する。人間が承認するリリースPRを挟める | `simple` 型＋`extra-files`（lockfile のルート2か所を jsonpath で個別指定する必要がある）、semantic-release（承認点が無い） | `node` 型が `package-lock.json` の依存の項目まで書き換える、または CHANGELOG.md・package.json・package-lock.json・manifest 以外を変えると分かったら停止して相談 |
-| 検査スクリプトを Node の `.mts`＋`node:test` にする（2026-12-13 変更：`.mjs` から） | GraphQL 応答の形を型で固定し、`npm run typecheck`（`scripts/tsconfig.json`）で検査できる。Node 24 の型除去でビルド無しに実行でき、`npm test` に自動で入る | `.mjs`（既存の `scripts/build.mjs` と揃うが型検査が効かない）、bash＋jq（前例が無く、テスト入口が2つになる） | 型除去で扱えない構文（enum、namespace など）が必要になったら、ビルドを挟むか `.mjs` に戻す |
+| 検査スクリプトを Node の `.mts`＋`node:test` にする（2026-12-13 変更：`.mjs` から） | GraphQL 応答の形を型で固定し、`npm run typecheck`（`scripts/tsconfig.json`）で検査できる。Node 24 の型除去でビルド無しに実行でき、`npm test` に自動で入る | `.mjs`（既存の `scripts/build.mts` と揃うが型検査が効かない）、bash＋jq（前例が無く、テスト入口が2つになる） | 型除去で扱えない構文（enum、namespace など）が必要になったら、ビルドを挟むか `.mjs` に戻す |
 | PR タイトル検査を自作する | 依存ゼロで手元でも動く。第三者 action に PR タイトルを渡さない | `amannn/action-semantic-pull-request`（外部依存とトークン権限が増える） | 規則が正規表現で保守しにくくなったら |
 | `typecheck` と `test` を別 job にする | spec の必須チェック名と1対1になり、どちらが落ちたかが一目で分かる | 1 job で `npm run check`（`npm ci` が1回で済む） | 2 job 合計の所要時間が10分を超え、待ち時間が問題になったら統合する。job 名を変えるので branch protection も同時に変える |
 | CI の Node を 24 系にする | `engines` の下限（>=24.2）を保証する | 26 系（README の検証済み版。下限の破れを見逃す） | 24 系でだけ落ちるテストが出たら停止して相談（`engines` を上げるかの判断が要る） |
@@ -25,13 +25,13 @@ Spec: ./spec.md
 ## Files Affected
 - `scripts/check-pr-title.mts` — 新規。`checkPrTitle(title)` を export。CLI は引数のタイトルを検査し、違反なら終了コード1と形式の説明を出す
 - `scripts/release-audit.mts` — 新規。`findMissingReleases(data, now)` を export。CLI は `gh api graphql` で取得し、欠落があれば終了コード1と tag 名を出す。件数が取得上限（100）を超えたら終了コード2
-- `tests/release.test.mjs` — 新規。タイトル規約、release-please の設定値、`package.json` と manifest の版の一致、監査の判定を fixture で検査
+- `tests/release.test.mts` — 新規。タイトル規約、release-please の設定値、`package.json` と manifest の版の一致、監査の判定を fixture で検査
 - `release-please-config.json`、`.release-please-manifest.json` — 新規
 - `package.json`、`package-lock.json` — `version: 0.1.0` を追加（lockfile は `npm install --package-lock-only` で更新）
 - `.github/workflows/pr-checks.yml`、`.github/workflows/release-please.yml`、`.github/workflows/release-audit.yml` — 新規
 - `scripts/tsconfig.json` — 新規。`scripts/*.mts` の型検査用（`erasableSyntaxOnly`）。`npm run typecheck` から呼ぶ
 - `package.json` — `typecheck` に `tsc -p scripts/tsconfig.json` を追加
-- `tests/provenance.test.mjs` — `knownTopLevel` に4項目を追加し、走査対象の拡張子に `.mts` を加える
+- `tests/provenance.test.mts` — `knownTopLevel` に4項目を追加し、走査対象の拡張子に `.mts` を加える
 - `AGENTS.md` — Never の push 規則に、自動化が GitHub 上で作る `vX.Y.Z` tag とリリースPRブランチの例外を追記
 - `README.md` — 「コントリビュート」節（PR タイトル規約と版の意味、差し戻し手順、自動化の停止と再開）、版を指定した取得（`git clone --branch vX.Y.Z`）
 - `docs/release-setup.md` — 新規。所有者向け手順（App 作成、secret、ラベル、squash のみ、branch protection、v0.1.0 の作成、本番での確認手順）
@@ -61,3 +61,10 @@ Spec: ./spec.md
 - 外部 action の安定版を SHA で固定できない（リリースが無い、アーカイブ済み等）→ 停止して報告
 - `npm test` が CI（ubuntu、Node 24）でだけ失敗する → 原因を報告して停止（テストを無効化しない）
 - 実装者は GitHub App・secret・リポジトリ設定を作れない。Sequencing 7 に入る時点で止まり、`docs/release-setup.md` を所有者に渡して待つ
+
+## 追加（2026-12-13、利用者の指示）：リポジトリ全体の `.mts` 化
+リリース自動化とは独立した変更だが、利用者の指示でこの PR に含める。
+- `.mjs` をすべて `.mts` に改名する（`server.mts`、`schedule.mts`、`scripts/*.mts`、`tests/**/*.mts`）。Node 24 の型除去で直接実行し、ビルドは挟まない。
+- 型検査：`scripts/tsconfig.json` と `tests/tsconfig.json`（ともに strict、`erasableSyntaxOnly`）を `npm run typecheck` から呼ぶ。`tests/tsconfig.json` は入口の `server.mts`・`schedule.mts` も含む。
+- テストと入口は実行時に `dist/` のビルド結果を読む。import を `#dist/*`（`package.json` の `imports` で `./dist/*`）に変え、型検査では `paths` で同じ名前を `src/*` に向ける。`dist/` に `.d.ts` を出す案は、Hono ルーターの推論型が長すぎて宣言を出力できない（TS7056）ため採らない。`rootDirs` は `dist/` が存在すると `.js` が先に解決されるため採らない。
+- 型付けは注釈だけに限り、テストの入力・アサーション・記録済み応答は変えない。`any`、`as unknown as`、`@ts-ignore` は使わない。

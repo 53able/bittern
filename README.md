@@ -65,9 +65,9 @@ API は /api/v2 以下の register、login、logout、user、projects、projects
 
 ### 構成とビルド
 
-単一の Node.js アプリです。起動時にサーバーと画面を strict TypeScript でビルドします。`npm run typecheck` は検査のみ、`npm run build` は HTML・CSS を含めて dist に出力します。ビルド済みで実行時依存をインストールしていれば `node server.mjs` でも起動できます。ソース変更後は再ビルドして再起動してください。
+単一の Node.js アプリです。起動時にサーバーと画面を strict TypeScript でビルドします。`npm run typecheck` は検査のみ、`npm run build` は HTML・CSS を含めて dist に出力します。ビルド済みで実行時依存をインストールしていれば `node server.mts` でも起動できます。ソース変更後は再ビルドして再起動してください。
 
-- `src/server/app.ts` で Hono の機能別ルーターと SQLite を結びます。認証は middleware.ts、静的ファイルの許可リストは assets.ts にあります。`server.mjs` は起動と createApp の入口です。
+- `src/server/app.ts` で Hono の機能別ルーターと SQLite を結びます。認証は middleware.ts、静的ファイルの許可リストは assets.ts にあります。`server.mts` は起動と createApp の入口です。
 - `src/tasks` が更新と繰り返しの規則を、`src/boards` が列・配置・絞り込みを、`src/details` がコメント・ラベル・関連・添付・通知を扱います。
 - `src/web/app.tsx` から React を起動し、esbuild で配信用の `/app.js` にまとめます。通信と購読は workspace.ts、画面は機能別の TSX に分けています。再試行の規則は tab-sync.ts、ブラウザのイベント処理は browser-sync.ts にあります。
 - [移行の検証記録](specs/002-typescript/tasks.md) に確認範囲を記載しています。
@@ -96,7 +96,7 @@ docker run -d --rm --name bittern-oracle -p 127.0.0.1:34756:3456 \
   -e VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:34756/ \
   vikunja/vikunja@sha256:35d937baf3b5d5803bed6b9e11d007448b7b536df9e4346dc35551e1072636c3
 # /api/v1/info が v2.8.0 を返したら実行
-node tests/parity.mjs --record
+node tests/parity.mts --record
 docker stop bittern-oracle
 
 # 追加操作用の別環境
@@ -105,7 +105,7 @@ docker run -d --rm --name bittern-details -p 127.0.0.1:34757:3456 \
   -e VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:34757/ \
   vikunja/vikunja@sha256:35d937baf3b5d5803bed6b9e11d007448b7b536df9e4346dc35551e1072636c3
 # 起動後
-node tests/compat.mjs --record
+node tests/compat.mts --record
 docker stop bittern-details
 
 docker run -d --rm --name bittern-schedule -p 127.0.0.1:34758:3456 \
@@ -113,7 +113,7 @@ docker run -d --rm --name bittern-schedule -p 127.0.0.1:34758:3456 \
   -e VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:34758/ \
   vikunja/vikunja@sha256:35d937baf3b5d5803bed6b9e11d007448b7b536df9e4346dc35551e1072636c3
 # 起動後
-node tests/schedule-parity.mjs --record
+node tests/schedule-parity.mts --record
 docker stop bittern-schedule
 ```
 

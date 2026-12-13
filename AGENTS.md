@@ -4,8 +4,8 @@ Bittern は Vikunja のクリーンルーム実装です。リポジトリ全体
 
 ## Commands
 
-- 検証の入口: `npm run check`（ビルド、型検査、`npm test`。来歴の検査 `tests/provenance.test.mjs` を含む）
-- 1ファイルだけ試す: `npm run build && node --test tests/<名前>.test.mjs`（テストは `dist/` を読むので先にビルドする）
+- 検証の入口: `npm run check`（ビルド、型検査、`npm test`。来歴の検査 `tests/provenance.test.mts` を含む）
+- 1ファイルだけ試す: `npm run build && node --test tests/<名前>.test.mts`（テストは `dist/` を読むので先にビルドする）
 - ブラウザの試験: `npm run test:browser`（`agent-browser` コマンドが必要。`npm run check` には含まない）
 
 ## Never
@@ -17,8 +17,8 @@ Bittern は Vikunja のクリーンルーム実装です。リポジトリ全体
 
 ## Ask first
 
-- 依存パッケージの追加。ライセンスが `tests/provenance.test.mjs` の許可リスト外なら追加しない。
-- 新しいトップレベルのファイルやディレクトリの追加。承認後に `tests/provenance.test.mjs` の `knownTopLevel` に足す。録画素材や作業記録のスナップショットのようなローカルの作業用ファイルは、代わりに `.gitignore` に入れる。
+- 依存パッケージの追加。ライセンスが `tests/provenance.test.mts` の許可リスト外なら追加しない。
+- 新しいトップレベルのファイルやディレクトリの追加。承認後に `tests/provenance.test.mts` の `knownTopLevel` に足す。録画素材や作業記録のスナップショットのようなローカルの作業用ファイルは、代わりに `.gitignore` に入れる。
 - 比較データ（`docs/*.json`）の再取得（`--record`）。理由: 差分が README の互換範囲の主張を変える。
 - SQLite のテーブル・列の変更。理由: 既存の `.data/db.sqlite` を読めなくなる恐れがある。
 - CI・リリースの設定とブランチ保護の変更。理由: 必須チェックを外すと、この文書の制約を機械で守れなくなる。

@@ -4,19 +4,22 @@
   "private": true,
   "license": "MIT",
   "type": "module",
+  "imports": {
+    "#dist/*": "./dist/*"
+  },
   "engines": {
     "node": ">=24.2"
   },
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/build.mts",
     "check": "npm run typecheck && npm test",
-    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p scripts/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p scripts/tsconfig.json && tsc -p tests/tsconfig.json",
     "prestart": "npm run build",
     "pretest": "npm run build",
     "pretest:browser": "npm run build",
-    "start": "node server.mjs",
-    "test": "node --test tests/*.test.mjs && node tests/parity.mjs && node tests/compat.mjs && node tests/schedule-parity.mjs",
-    "test:browser": "node tests/browser.mjs && node tests/details-browser.mjs && node tests/sync-browser.mjs && node tests/focus-browser.mjs && node tests/react-list-browser.mjs && node tests/question-browser.mjs && node tests/attachment-preview-browser.mjs"
+    "start": "node server.mts",
+    "test": "node --test tests/*.test.mts && node tests/parity.mts && node tests/compat.mts && node tests/schedule-parity.mts",
+    "test:browser": "node tests/browser.mts && node tests/details-browser.mts && node tests/sync-browser.mts && node tests/focus-browser.mts && node tests/react-list-browser.mts && node tests/question-browser.mts && node tests/attachment-preview-browser.mts"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
