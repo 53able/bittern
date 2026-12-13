@@ -11,6 +11,12 @@
   --forest-dark: #173c2d;
   --selected: #e1ede3;
   --radius: 10px;
+  --control-fill: #f6faf6;
+  --control-edge: #6f8475;
+  --control-focus: #286447;
+  --control-press: #d7e7db;
+  --control-radius: 999px;
+  --control-light: inset 0 1px #fff, 0 1px 2px #23483414;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -21,20 +27,25 @@ button, input, select, textarea { font: inherit; }
 button, select { cursor: pointer; }
 button, input:not([type="checkbox"]), select, textarea {
   color: inherit;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: var(--control-fill);
+  border: 1px solid var(--control-edge);
+  border-radius: 0.75rem;
+  box-shadow: var(--control-light);
   padding: 0.58rem 0.85rem;
   min-height: 2.55rem;
 }
-button {
+button, select {
+  border-radius: var(--control-radius);
   font-size: 0.875rem;
   font-weight: 650;
+}
+button {
   white-space: nowrap;
 }
-button:hover { background: var(--sage); }
-button:disabled { opacity: 0.55; cursor: default; }
-:focus-visible { outline: 2px solid #36775a; outline-offset: 3px; }
+button:hover, select:hover { background: var(--selected); }
+button:not(:disabled):active { background: var(--control-press); }
+button:disabled { opacity: 0.55; box-shadow: none; cursor: default; }
+:focus-visible { outline: 2px solid var(--control-focus); outline-offset: 3px; }
 input[type="checkbox"] {
   accent-color: var(--forest);
   width: 1rem;
@@ -43,12 +54,40 @@ input[type="checkbox"] {
   vertical-align: middle;
 }
 input::placeholder, textarea::placeholder { color: #627268; }
+.glass-field {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  /* A frame painted at the previous width must stay out of the scroll area. */
+  overflow: clip;
+  overflow-clip-margin: 6px;
+  border: 1px solid var(--control-edge);
+  border-radius: .75rem;
+  background: var(--control-fill);
+  box-shadow: var(--control-light);
+}
+.glass-field:has(> :is(select, input[type="search"])) { border-radius: var(--control-radius); }
+/* Keep the input edge legible against the renderer's highlights. */
+.glass-field[data-glass-host][data-glass-ready] { border-color: var(--control-edge) !important; }
+.glass-field > :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: calc(2.55rem - 2px);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: none;
+}
+.glass-field > select:hover { background: transparent; }
+.glass-field:has(> :focus-visible) { outline: 2px solid var(--control-focus); outline-offset: 2px; }
+.glass-field > :focus-visible { outline: none; }
 button.primary {
   border-color: var(--forest);
   color: #fff;
   background: var(--forest);
+  box-shadow: inset 0 1px #ffffff33, 0 2px 5px #173c2d29;
 }
-button.primary:hover { background: var(--forest-dark); }
+button.primary:hover, button.primary:not(:disabled):active { background: var(--forest-dark); }
 p, h1, h2, h3 { margin: 0; }
 .brand {
   display: flex;
@@ -124,7 +163,7 @@ p, h1, h2, h3 { margin: 0; }
 }
 #login input, #editor label > :is(input:not([type="checkbox"]), select, textarea) { min-width: 0; width: 100%; }
 #login .primary { margin-top: 0.35rem; }
-#switch { border-color: transparent; background: transparent; color: var(--forest); }
+#switch { color: var(--forest); }
 #switch:hover { background: var(--sage); }
 
 /* Navigation and workspace */
@@ -154,14 +193,21 @@ p, h1, h2, h3 { margin: 0; }
   max-width: 100%;
   background: transparent;
   border-color: transparent;
+  border-radius: var(--radius);
+  box-shadow: none;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
   font-weight: 600;
 }
 #nav button:hover, #nav button.active { background: var(--selected); color: var(--forest-dark); }
-#nav button.active { border-color: #cbdccc; }
-#nav #newProject { color: var(--forest); }
+#nav button.active { border-color: var(--control-edge); }
+#nav #newProject {
+  justify-content: start;
+  border-color: var(--control-edge);
+  background: var(--control-fill);
+  color: var(--forest);
+}
 #workspace footer {
   margin-top: auto;
   display: grid;
@@ -184,7 +230,7 @@ p, h1, h2, h3 { margin: 0; }
   background: #fff;
 }
 #crumb { color: var(--muted); overflow-wrap: anywhere; }
-#search { width: min(100%, 17rem); }
+.search-field { width: min(100%, 17rem); }
 #menu { display: none; }
 .content { max-width: 78rem; margin: auto; padding: clamp(1.3rem, 4vw, 3.2rem) clamp(1rem, 4vw, 3rem); }
 .heading { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
@@ -210,11 +256,37 @@ p, h1, h2, h3 { margin: 0; }
   border-bottom: 1px solid var(--border);
 }
 .toolbar label { font-size: 0.83rem; color: var(--muted); }
-#views { display: flex; flex-wrap: wrap; margin-right: auto; gap: 0.15rem; }
-#views button { border-color: transparent; background: transparent; font-weight: 600; }
-#views button:hover, #views button.active { background: var(--selected); color: var(--forest-dark); }
+.toolbar > .glass-field, .board-tools > .glass-field { width: auto; }
+#views {
+  min-width: 0;
+  max-width: 100%;
+  margin-right: auto;
+  /* The lens canvas extends past the track to paint its shadow. */
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+#views [role="radiogroup"] {
+  max-width: 100%;
+  background: var(--sage);
+  border: 1px solid var(--control-edge);
+  box-shadow: var(--control-light);
+}
+#views [role="radio"] {
+  min-width: 0;
+  min-height: 2rem;
+  padding: 0 clamp(.45rem, 1.4vw, .85rem);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: .8125rem;
+}
+#views [role="radio"]:hover, #views [aria-checked="true"] { color: var(--forest-dark); }
+#views [role="radio"]:focus-visible { outline: 2px solid var(--control-focus); outline-offset: -3px; }
+.view-highlight { background: var(--selected); box-shadow: inset 0 0 0 1px var(--control-edge); }
 #quick { display: flex; gap: 0.6rem; margin: 1rem 0; }
-#quick input { flex: 1; min-width: 0; }
+#quick > .glass-field { flex: 1; }
 #results { min-width: 0; }
 .empty {
   padding: clamp(1.6rem, 6vw, 4rem) 1rem;
@@ -246,6 +318,7 @@ p, h1, h2, h3 { margin: 0; }
 .task, .star {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -355,7 +428,7 @@ dialog::backdrop { background: #173c2d60; }
 #editor .pair > * { flex: 1 1 9rem; }
 #editor .actions { justify-content: flex-end; margin-top: 0.25rem; }
 #editor textarea { resize: vertical; min-height: 5rem; }
-#editor .danger { color: #8f2f29; border-color: #ead5d0; }
+#editor .danger { color: #8f2f29; border-color: #a46b64; }
 #editor .danger:hover { background: #faf0ee; }
 #notice {
   position: fixed;
@@ -382,12 +455,15 @@ dialog::backdrop { background: #173c2d60; }
   #workspace main > header { gap: 0.55rem; }
   #menu { display: block; }
   #crumb { flex: 1; min-width: 0; }
-  #search { width: min(45vw, 14rem); }
+  .search-field { width: min(45vw, 14rem); }
   .heading h1 { flex-basis: 100%; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  button { transition: background-color 120ms, border-color 120ms; }
+  :is(button, select):not([data-glass-host]) { transition: background-color 120ms, border-color 120ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #views [role="radio"] { transition: none; }
 }
 
 .board-tools, .attachments > div {
@@ -404,7 +480,7 @@ dialog::backdrop { background: #173c2d60; }
 .attachments button { overflow-wrap: anywhere; }
 
 #bell { white-space: nowrap; }
-#bell.has-unread { color: white; background: var(--forest); }
+#bell:is(.has-unread, [aria-expanded="true"]) { color: white; background: var(--forest); border-color: var(--forest); }
 #inbox {
   position: fixed;
   top: 4.2rem;
@@ -422,15 +498,13 @@ dialog::backdrop { background: #173c2d60; }
 #alerts { margin-top: 1rem; }
 .alert-row { display: flex; align-items: center; padding: .5rem; gap: .4rem; }
 .alert-row.unread { background: var(--sage); }
-.alert-row button:first-child { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; background: transparent; border: none; }
+.alert-row button:first-child { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; background: transparent; border: none; box-shadow: none; }
 .alert-row small { display: block; color: var(--muted); margin-top: .25rem; }
 @media(max-width: 560px){ #crumb { display: none; } }
 
 /* Focus mode */
 .focus-select {
   color: var(--forest);
-  background: #f5f8f3;
-  border-color: #d5e3d5;
   font-size: 0.78rem;
   padding-inline: 0.65rem;
 }
@@ -453,7 +527,7 @@ dialog::backdrop { background: #173c2d60; }
 .focus-resume button { color: var(--forest); }
 
 #workspace.is-focusing { background: #f6f7ef; }
-#workspace.is-focusing :is(#nav, #menu, #search, #crumb) { display: none; }
+#workspace.is-focusing :is(#nav, #menu, .search-field, #crumb) { display: none; }
 #workspace.is-focusing main > header {
   justify-content: flex-end;
   background: #fafbf6;
@@ -472,10 +546,7 @@ dialog::backdrop { background: #173c2d60; }
 }
 .focus-top button {
   color: var(--forest);
-  background: transparent;
-  border-color: #c9d9cd;
 }
-.focus-top button:hover { background: var(--sage); }
 .focus-card {
   position: relative;
   isolation: isolate;
@@ -641,13 +712,13 @@ dialog::backdrop { background: #173c2d60; }
 .focus-question { margin-top: 1.2rem; overflow-wrap: anywhere; color: var(--forest-dark); }
 .focus-question button { font-size: .86rem; min-height: 2.2rem; padding: .35rem .8rem; }
 .focus-question small, .focus-question label { font-size: .82rem; color: var(--forest); font-weight: 600; }
-#questionAdd, .question-note button { background: transparent; border-color: transparent; color: var(--forest); }
-#questionAdd { border-color: #b7cbb9; }
+#questionAdd { color: var(--forest); }
+.question-note button { background: transparent; border-color: transparent; box-shadow: none; color: var(--forest); }
 #questionAdd::before { content: '＋'; margin-right: .3rem; }
 #questionAdd:hover, .question-note button:hover { background: var(--selected); }
 .question-note { border-left: 3px solid #83a88b; padding-left: 1rem; }
 #questionText { margin: .25rem 0; font-size: 1.1rem; line-height: 1.65; white-space: pre-wrap; }
-#questionInput { width: 100%; min-width: 0; margin: .55rem 0; }
+.focus-question .glass-field { margin: .55rem 0; }
 .question-actions, .question-choices { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .question-actions small { margin-right: auto; }
 .question-note button { padding-inline: .35rem; }

@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { SyntheticEvent } from 'react'
+import { ActionButton } from './glass-controls.js'
 import type { Attachment } from './models.js'
 
 const mimeByExtension: Readonly<Record<string, string>> = {
@@ -193,7 +194,7 @@ export function AttachmentPreview({attachment, mime, load, close}: PreviewProps)
     onCancel={event => { event.stopPropagation(); event.preventDefault(); close() }}>
     <header>
       <h2 id={title}>{attachment.file.name}</h2>
-      <button type="button" data-preview-close onClick={close}>閉じる</button>
+      <ActionButton type="button" data-preview-close onClick={close}>閉じる</ActionButton>
     </header>
     <div className="attachment-preview-media">
       {error ? <p role="alert">{error}</p> : <>
@@ -212,13 +213,13 @@ export function AttachmentPreview({attachment, mime, load, close}: PreviewProps)
     <footer>
       {captureError && <p role="alert">{captureError}</p>}
       {downloadError && <p role="alert">{downloadError}</p>}
-      {screenshotEnabled && <button type="button" data-preview-screenshot
+      {screenshotEnabled && <ActionButton type="button" data-preview-screenshot
         disabled={!frameReady || !!error || capturing} onClick={() => void screenshot()}>
         スクリーンショットを撮る
-      </button>}
-      <button type="button" data-preview-download disabled={downloading} onClick={() => void download()}>
+      </ActionButton>}
+      <ActionButton type="button" className="primary" data-preview-download disabled={downloading} onClick={() => void download()}>
         {downloading ? '取得中…' : 'ダウンロード'}
-      </button>
+      </ActionButton>
     </footer>
   </dialog>
 }

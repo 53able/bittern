@@ -39,6 +39,10 @@ Vikunja 本体は AGPL-3.0 で配布されています。
 | サーバーの実行時依存 | hono, @hono/node-server, zod | MIT |
 | 開発時のみ | typescript | Apache-2.0 |
 | 開発時のみ | esbuild, @types/* | MIT |
+| ブラウザ用の操作部品 | @ui-sdk/core, @ui-sdk/react | Apache-2.0 |
+| スタイルの生成 | tailwindcss | MIT |
+
+`src/web/liquid-glass/` の `glass-button.tsx`、`glass-tabs.tsx`、`glass-lens.tsx`、`glass-layer.tsx`、`engine.ts`、`dom-snapshot.ts` は、リビジョン `ce60ac1563d41a28db965233eeb793e6608b7774` から取り込んだ Liquid Glass UI のファイルです。ボタンと表示切り替えには、一覧の初回描画後に装飾を始めるための `animate` オプションを追加しています。ディレクトリ内の `LICENSE.md` は同じリビジョンの MIT ライセンス全文です。[取り込み元のファイル](https://github.com/bilalgursen/liquid-glass/tree/ce60ac1563d41a28db965233eeb793e6608b7774/src/components/liquid-glass)
 
 縮小後の `dist/web/app.js` には、一部の著作権表示しか残りません。`npm run build` を実行すると、同梱物と実行時依存のライセンス全文が `dist/THIRD-PARTY-LICENSES.txt` に出力されます。`dist/` を配布する場合は、このファイルも一緒に配布してください。サーバーの実行時依存を `node_modules` ごと配布する場合は、各パッケージに含まれるライセンスファイルを削除しないでください。
 

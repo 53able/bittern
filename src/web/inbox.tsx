@@ -3,6 +3,7 @@ import { useStore } from 'zustand'
 import type { WorkspaceStore } from './workspace-store.js'
 import type { ApiClient } from './api.js'
 import { errorMessage } from './errors.js'
+import { ActionButton } from './glass-controls.js'
 import type { Notification } from './models.js'
 
 const unread = (n: Notification)=>!n.read_at || n.read_at.startsWith('0001-')
@@ -47,17 +48,17 @@ export function WorkspaceHeader({api, store, refreshInbox, notify, openTask, chi
       await openTask(n.notification.task.id)
     } else await refreshInbox()
   }
-  const bell = <button id="bell" aria-controls="inbox" aria-expanded={open} aria-live="polite"
+  const bell = <ActionButton id="bell" aria-controls="inbox" aria-expanded={open} aria-live="polite"
     className={count?'has-unread':''} onClick={()=>{setOpen(!open); if (!open) run(refreshInbox)}}>
     {count?'通知 '+count:'通知'}
-  </button>
+  </ActionButton>
   const inbox = <section id="inbox" hidden={!open} aria-label="リマインダー通知">
     <div className="heading"><h2>通知</h2>
-      <button id="readAll" disabled={!count} onClick={()=>run(async()=>{
+      <ActionButton id="readAll" disabled={!count} onClick={()=>run(async()=>{
         await api.client.notifications.$post()
         await refreshInbox()
-      })}>すべて既読</button>
-      <button aria-label="通知を閉じる" id="dismissInbox" onClick={()=>setOpen(false)}>×</button>
+      })}>すべて既読</ActionButton>
+      <ActionButton aria-label="通知を閉じる" id="dismissInbox" onClick={()=>setOpen(false)}>×</ActionButton>
     </div>
     <div id="alerts">{notices.length ? notices.map(n=>
       <div key={n.id} className={unread(n)?'alert-row unread':'alert-row'}>

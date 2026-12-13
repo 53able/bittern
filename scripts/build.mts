@@ -1,12 +1,16 @@
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { build, type Metafile } from 'esbuild'
+import { compile as compileUtilities } from 'tailwindcss'
+import ts from 'typescript'
 
 // Do not publish a mixed set of modules when either compilation fails.
 const staging = mkdtempSync('.bittern-build-')
 const previous = resolve(staging, 'previous')
 const output = resolve(staging, 'dist')
+const glassSource = 'src/web/liquid-glass'
 function compile(project: string, directory: string) {
   execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', project, '--outDir', directory],
     { stdio: 'inherit' })
@@ -17,7 +21,11 @@ try {
   // compiler output (including contract tests) outside the published directory.
   const checked = resolve(staging, 'checked')
   compile('tsconfig.web.json', checked)
-  cpSync(resolve(checked, 'src/web'), resolve(output, 'web'), {recursive:true})
+  cpSync(resolve(checked, 'src/web'), resolve(output, 'web'), {
+    recursive: true,
+    // Vendored components are delivered inside app.js.
+    filter: source => source !== resolve(checked, glassSource),
+  })
   const {metafile} = await build({
     metafile: true,
     entryPoints: ['src/web/app.tsx'],
@@ -38,9 +46,11 @@ try {
   }
   writeThirdPartyLicenses(metafile, resolve(output, 'THIRD-PARTY-LICENSES.txt'))
   cpSync('assets/icon.svg', resolve(output, 'web/icon.svg'))
-  for (const file of ['index.html', 'style.css', 'details.css', 'schedule.css']) {
+  for (const file of ['index.html', 'details.css', 'schedule.css']) {
     cpSync('public/' + file, resolve(output, 'web', file))
   }
+  const utilities = await buildGlassUtilities()
+  writeFileSync(resolve(output, 'web/style.css'), utilities + '\n' + readFileSync('public/style.css', 'utf8'))
   if (existsSync('dist')) renameSync('dist', previous)
   try {
     renameSync(output, 'dist')
@@ -52,12 +62,34 @@ try {
   if (!existsSync(previous) || existsSync('dist')) rmSync(staging, {recursive: true, force: true})
 }
 
+async function buildGlassUtilities() {
+  const { build: css } = await compileUtilities(readFileSync('public/glass-utilities.css', 'utf8'), {
+    async loadStylesheet(id) {
+      const path = fileURLToPath(import.meta.resolve(id))
+      return { path, base: dirname(path), content: readFileSync(path, 'utf8') }
+    },
+  })
+  const candidates = new Set<string>()
+  // Collect complete utility tokens from the copied JSX, including strings used in templates.
+  function scan(node: ts.Node) {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+      for (const token of node.text.split(/\s+/)) if (token) candidates.add(token)
+    }
+    ts.forEachChild(node, scan)
+  }
+  for (const file of readdirSync(glassSource).filter(name => name.endsWith('.tsx'))) {
+    scan(ts.createSourceFile(file, readFileSync(resolve(glassSource, file), 'utf8'), ts.ScriptTarget.Latest))
+  }
+  return css([...candidates])
+}
+
 // MIT and similar licenses require their notices to travel with every copy.
 // Minification drops most of them, so collect the full texts for everything
 // bundled into the browser app and everything the server loads at runtime.
 function writeThirdPartyLicenses(metafile: Metafile, target: string) {
   const packages = new Map(Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).dependencies ?? {})
     .map(name => [resolve('node_modules', name), name]))
+  packages.set(resolve('node_modules/tailwindcss'), 'tailwindcss')
   for (const file of Object.keys(metafile.inputs)) {
     // Use the innermost node_modules segment so nested copies are listed too.
     const match = file.match(/^(.*node_modules\/((?:@[^/]+\/)?[^/]+))\//)
@@ -71,5 +103,6 @@ function writeThirdPartyLicenses(metafile: Metafile, target: string) {
     if (texts.length === 0) throw Error('License text not found for ' + name + ' in ' + dir)
     return `${name}@${pkg.version} (${pkg.license})\n\n${texts.join('\n\n')}\n`
   })
+  sections.push('Liquid Glass UI (MIT)\n\n' + readFileSync(resolve(glassSource, 'LICENSE.md'), 'utf8').trim())
   writeFileSync(target, sections.join('\n' + '-'.repeat(72) + '\n\n'))
 }

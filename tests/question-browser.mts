@@ -387,7 +387,7 @@ try {
   await setTab(second)
   await hidden('#focusPanel')
   await click('[data-page="' + project.id + '"]')
-  await click('[data-view="board"]')
+  await browser('find', 'role', 'radio', 'click', '--name', 'カンバン', '--exact')
   const doneBucket = project.views.find((view: {view_kind: string}) => view.view_kind === 'kanban').done_bucket_id
   const move = '[data-move="' + recurring.id + '"]'
   await shown(move)

@@ -12,7 +12,6 @@ const textExt = /\.(?:ts|tsx|mts|mjs|js|cjs|json|css|html|svg|md|py)$/
 const shippedDirs = ['src', 'public', 'assets', 'scripts']
 // Binary test media with a documented, reproducible origin.
 const generatedFixtures = new Set(['png', 'webm', 'mp4'].map(ext => join('tests', 'fixtures', `attachment-preview.${ext}`)))
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
 const allowedLicenses = new Set<string | undefined>(['MIT', 'ISC', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD'])
 
 async function walk(dir: string): Promise<string[]> {
@@ -136,8 +135,18 @@ test('the build ships full license texts for bundled and runtime dependencies', 
   await access(file).catch(() => assert.fail('dist/THIRD-PARTY-LICENSES.txt is missing: run npm run build (npm test does this first)'))
   const notices = await readFile(file, 'utf8')
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  const lock = JSON.parse(await readFile(join(root, 'package-lock.json'), 'utf8'))
   for (const name of [...Object.keys(pkg.dependencies), 'scheduler']) {
-    assert.match(notices, new RegExp(`^${escapeRegExp(name)}@\\S+ \\(MIT\\)$`, 'm'), name)
+    const info = lock.packages['node_modules/' + name]
+    assert.ok(notices.includes(`${name}@${info.version} (${info.license})\n`), name)
   }
   assert.match(notices, /Permission is hereby granted, free of charge/)
+})
+
+test('the build includes the licenses for the copied glass components and generated CSS', async () => {
+  const notices = await readFile(join(root, 'dist/THIRD-PARTY-LICENSES.txt'), 'utf8')
+  for (const license of ['src/web/liquid-glass/LICENSE.md', 'node_modules/tailwindcss/LICENSE']) {
+    const licenseText = await readFile(join(root, license), 'utf8')
+    assert.ok(notices.includes(licenseText.trim()), `${license} is missing from the build notices`)
+  }
 })
