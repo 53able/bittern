@@ -41,7 +41,14 @@ gh api -X PATCH "repos/$repo" \
 # main を PR 必須にし、3つのチェックを必須にする
 gh api -X PUT "repos/$repo/branches/main/protection" --input - <<'JSON'
 {
-  "required_status_checks": { "strict": false, "contexts": ["pr-title", "typecheck", "test"] },
+  "required_status_checks": {
+    "strict": false,
+    "checks": [
+      { "context": "pr-title", "app_id": 15368 },
+      { "context": "typecheck", "app_id": 15368 },
+      { "context": "test", "app_id": 15368 }
+    ]
+  },
   "enforce_admins": true,
   "required_pull_request_reviews": { "required_approving_review_count": 0 },
   "restrictions": null
@@ -50,6 +57,7 @@ JSON
 ```
 
 - `squash_merge_commit_title=PR_TITLE` が必要な理由：版番号は main 上のコミットタイトル（＝PR タイトル）から決まるため。
+- `app_id: 15368` は GitHub Actions。同じ名前のチェックを別の App が報告しても、必須チェックを満たさないようにするため。
 - `enforce_admins: true` の理由：所有者も必須チェックを迂回できないようにするため。緊急時に一時的に外す場合は `gh api -X DELETE repos/53able/bittern/branches/main/protection/enforce_admins` を実行し、作業後に `-X POST` で戻す。
 
 ## 3. 実装PRを merge し、secret が無いときの停止を確かめる
@@ -92,7 +100,7 @@ gh workflow run release-audit.yml --repo 53able/bittern   # 成功する
 | --- | --- | --- |
 | 1 | 最初の `feat:` または `fix:` を merge した | 5分以内にリリースPRができる。`feat` なら minor、`fix` だけなら patch が上がり、CHANGELOG.md と `package.json`・`package-lock.json` の `version` の変更を含む |
 | 2 | リリースPRができた | `pr-title`、`typecheck`、`test` が自動で走っている |
-| 3 | `docs:` などリリースしない型だけを merge した | リリースPRの版番号と内容が変わらない（未 merge のリリースPRが無ければ作られない） |
+| 3 | `docs:` などリリースしない型だけを merge した | リリースPRが作成も更新もされない（未 merge のリリースPRがあれば、その更新日時が変わらない）。更新された場合は spec の受け入れ基準と食い違うので、`implementation_notes.md` に記録して spec 承認者に相談する |
 | 4 | リリースPRを merge した | 10分以内に tag `vX.Y.Z` と Release が1つずつでき、本文に PR 番号付きのタイトルが「機能」「修正」の見出しの下に載る。tag 時点の `package.json` の `version` が `X.Y.Z` である |
 | 5 | 4の後に `gh workflow run release-please.yml` を実行した | tag も Release も増えない |
 | 6 | `feat!:` または `BREAKING CHANGE:` を含む PR を merge した | 0.x の間は minor が上がる |

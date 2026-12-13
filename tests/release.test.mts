@@ -73,6 +73,11 @@ test('audit reports version tags without a release after 20 hours', () => {
   assert.deepEqual(findMissingReleases(data, now).map(tag => tag.name), ['v0.3.0', 'v0.1.1', 'v0.1.2'])
 })
 
+test('audit reports a version tag whose date cannot be read', () => {
+  const tree = { name: 'v0.4.0', target: { __typename: 'Tree' as const } }
+  assert.deepEqual(findMissingReleases(response([tree], []), now), [{ name: 'v0.4.0', at: 'unknown' }])
+})
+
 test('audit passes when every version tag has a release', () => {
   assert.deepEqual(findMissingReleases(response([commit('v0.1.0', ago(100))], ['v0.1.0']), now), [])
   assert.deepEqual(findMissingReleases(response([], []), now), [])

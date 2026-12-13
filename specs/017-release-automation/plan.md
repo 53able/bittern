@@ -68,3 +68,9 @@ Spec: ./spec.md
 - 型検査：`scripts/tsconfig.json` と `tests/tsconfig.json`（ともに strict、`erasableSyntaxOnly`）を `npm run typecheck` から呼ぶ。`tests/tsconfig.json` は入口の `server.mts`・`schedule.mts` も含む。
 - テストと入口は実行時に `dist/` のビルド結果を読む。import を `#dist/*`（`package.json` の `imports` で `./dist/*`）に変え、型検査では `paths` で同じ名前を `src/*` に向ける。`dist/` に `.d.ts` を出す案は、Hono ルーターの推論型が長すぎて宣言を出力できない（TS7056）ため採らない。`rootDirs` は `dist/` が存在すると `.js` が先に解決されるため採らない。
 - 型付けは注釈だけに限り、テストの入力・アサーション・記録済み応答は変えない。`any`、`as unknown as`、`@ts-ignore` は使わない。
+
+## 承認の記録（2026-12-13、このセッションの依頼者による）
+adversarial-review-gate で、spec・plan に承認の記録が無いと指摘された変更。いずれもこのセッションで依頼者が選択肢から承認した。依頼者がリポジトリ所有者（53able）本人かは、この記録からは確認できない。merge 時に 53able が改めて承認する。
+- `CLAUDE.md` の新規追加（中身は `@AGENTS.md` の1行）と、`tests/provenance.test.mts` の `knownTopLevel` への追加（harness-setup 時）。
+- AGENTS.md の拡張：Commands、Owners（すべて 53able）、When uncertain、Ask first への3項目（比較データの再取得、SQLite のテーブル・列の変更、CI・リリース設定とブランチ保護の変更）（harness-setup 時）。
+- AGENTS.md の Never の push 規則の書き換え：「公開するのは main だけ」から「main 向け PR の作業ブランチだけ。ブランチ名を指定して push し、main は PR の merge で更新する」へ（T9 の前）。理由：main を PR 必須にすると、旧規則のままでは守れない。`--mirror`・`--all`・`--tags` の禁止と、その理由は残している。

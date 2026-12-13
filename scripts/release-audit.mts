@@ -24,6 +24,7 @@ const query = `query($owner: String!, $name: String!) {
 type TagTarget =
   | { __typename: 'Commit', committedDate: string }
   | { __typename: 'Tag', tagger: { date: string } }
+  | { __typename: 'Tree' | 'Blob' }
 
 export type AuditResponse = {
   data: { repository: {
@@ -37,7 +38,8 @@ export type MissingRelease = { name: string, at: string }
 export class TooManyError extends Error {}
 
 // Annotated tags carry their own date; for lightweight tags the commit date stands in.
-// Date.parse handles both "Z" and "+09:00" offsets.
+// Date.parse handles both "Z" and "+09:00" offsets. A tag whose date cannot be read
+// (one pointing at a tree or blob) is reported rather than silently skipped.
 export function findMissingReleases(data: AuditResponse, now = new Date()): MissingRelease[] {
   const repository = data.data.repository
   for (const kind of ['refs', 'releases'] as const) {
@@ -47,8 +49,17 @@ export function findMissingReleases(data: AuditResponse, now = new Date()): Miss
   const released = new Set(repository.releases.nodes.map(release => release.tagName))
   return repository.refs.nodes
     .filter(ref => /^v\d+\.\d+\.\d+$/.test(ref.name) && !released.has(ref.name))
-    .map(ref => ({ name: ref.name, at: ref.target.__typename === 'Tag' ? ref.target.tagger.date : ref.target.committedDate }))
-    .filter(tag => now.getTime() - Date.parse(tag.at) >= graceHours * 3600 * 1000)
+    .map(ref => ({ name: ref.name, at: tagDate(ref.target) }))
+    .filter(tag => {
+      const at = Date.parse(tag.at)
+      return Number.isNaN(at) || now.getTime() - at >= graceHours * 3600 * 1000
+    })
+}
+
+function tagDate(target: TagTarget): string {
+  if (target.__typename === 'Tag') return target.tagger.date
+  if (target.__typename === 'Commit') return target.committedDate
+  return 'unknown'
 }
 
 function main(argv: string[]): number {

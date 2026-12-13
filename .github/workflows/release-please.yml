@@ -17,6 +17,8 @@ concurrency:
 
 jobs:
   release-please:
+    # 手動実行を作業ブランチから起動しても、main 以外にはリリースPRを作らない。
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Check GitHub App secrets are set
