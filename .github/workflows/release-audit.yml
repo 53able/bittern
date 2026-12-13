@@ -23,4 +23,4 @@ jobs:
       - name: Find vX.Y.Z tags without a GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/release-audit.mjs --repo "$GITHUB_REPOSITORY"
+        run: node scripts/release-audit.mts --repo "$GITHUB_REPOSITORY"

@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { checkPrTitle } from '../scripts/check-pr-title.mjs'
-import { findMissingReleases, TooManyError } from '../scripts/release-audit.mjs'
+import { checkPrTitle } from '../scripts/check-pr-title.mts'
+import { findMissingReleases, TooManyError } from '../scripts/release-audit.mts'
 
 const json = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'))
 

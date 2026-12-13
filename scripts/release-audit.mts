@@ -1,7 +1,7 @@
 // Reports vX.Y.Z tags that still have no GitHub Release 20 hours after they were
 // created (specs/017-release-automation, Observability). The fix is to re-run the
 // release-please workflow.
-// Usage: node scripts/release-audit.mjs [--repo OWNER/NAME] [--input FILE] [--now ISO8601]
+// Usage: node scripts/release-audit.mts [--repo OWNER/NAME] [--input FILE] [--now ISO8601]
 // --input takes a saved `gh api graphql` response (for tests).
 // exit 0 = nothing missing, 1 = missing releases, 2 = usage error or too many refs to read at once
 import { execFileSync } from 'node:child_process'
@@ -21,13 +21,26 @@ const query = `query($owner: String!, $name: String!) {
   }
 }`
 
+type TagTarget =
+  | { __typename: 'Commit', committedDate: string }
+  | { __typename: 'Tag', tagger: { date: string } }
+
+export type AuditResponse = {
+  data: { repository: {
+    refs: { totalCount: number, nodes: { name: string, target: TagTarget }[] }
+    releases: { totalCount: number, nodes: { tagName: string }[] }
+  } }
+}
+
+export type MissingRelease = { name: string, at: string }
+
 export class TooManyError extends Error {}
 
 // Annotated tags carry their own date; for lightweight tags the commit date stands in.
 // Date.parse handles both "Z" and "+09:00" offsets.
-export function findMissingReleases(data, now = new Date()) {
+export function findMissingReleases(data: AuditResponse, now = new Date()): MissingRelease[] {
   const repository = data.data.repository
-  for (const kind of ['refs', 'releases']) {
+  for (const kind of ['refs', 'releases'] as const) {
     const total = repository[kind].totalCount
     if (total > limit) throw new TooManyError(`${kind} が ${total} 件あり、1回の取得上限（${limit}件）を超えています。ページングを追加してください`)
   }
@@ -38,17 +51,18 @@ export function findMissingReleases(data, now = new Date()) {
     .filter(tag => now.getTime() - Date.parse(tag.at) >= graceHours * 3600 * 1000)
 }
 
-function main(argv) {
-  const options = { repo: process.env.GITHUB_REPOSITORY ?? '', input: '', now: '' }
+function main(argv: string[]): number {
+  const options: Record<'repo' | 'input' | 'now', string> = { repo: process.env.GITHUB_REPOSITORY ?? '', input: '', now: '' }
   for (let i = 0; i < argv.length; i += 2) {
     const key = argv[i]?.replace(/^--/, '')
-    if (!(key in options) || argv[i + 1] === undefined) {
+    const value = argv[i + 1]
+    if ((key !== 'repo' && key !== 'input' && key !== 'now') || value === undefined) {
       console.error(`unknown argument: ${argv[i]}`)
       return 2
     }
-    options[key] = argv[i + 1]
+    options[key] = value
   }
-  let data
+  let data: AuditResponse
   if (options.input) {
     data = JSON.parse(readFileSync(options.input, 'utf8'))
   } else {
@@ -59,7 +73,7 @@ function main(argv) {
     }
     data = JSON.parse(execFileSync('gh', ['api', 'graphql', '-f', `owner=${owner}`, '-f', `name=${name}`, '-f', `query=${query}`], { encoding: 'utf8' }))
   }
-  let missing
+  let missing: MissingRelease[]
   try {
     missing = findMissingReleases(data, options.now ? new Date(options.now) : new Date())
   } catch (error) {

@@ -128,7 +128,7 @@ main への変更は PR で行い、squash merge で取り込みます。PR タ�
 | `feat!` / `fix!`、または本文に `BREAKING CHANGE:` | `/api/v2` の契約変更、既存データ（`.data/`）を読めなくなる変更、起動方法・設定の変更 | 0.x の間は minor、1.0.0 以降は major |
 | `docs` `test` `chore` `ci` `refactor` | 文書・テスト・CI・内部整理だけの変更 | リリースしない |
 
-merge には `pr-title`（上の規約）、`typecheck`、`test` の成功が必要です。手元では `npm run check` と `node scripts/check-pr-title.mjs "<タイトル>"` で同じ検査ができます。
+merge には `pr-title`（上の規約）、`typecheck`、`test` の成功が必要です。手元では `npm run check` と `node scripts/check-pr-title.mts "<タイトル>"` で同じ検査ができます。
 
 `feat` か `fix` を merge すると、リリースPR（`chore(main): release X.Y.Z`）が作成または更新されます。リリースPRを merge すると、tag `vX.Y.Z`、GitHub Release、CHANGELOG.md、`package.json` の `version` が揃います。版を指定して取得するには次を実行します。
 

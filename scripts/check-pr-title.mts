@@ -1,6 +1,6 @@
 // Checks that a pull request title follows the release convention (README「コントリビュート」).
 // The squash commit takes the PR title, and release-please decides the version from it.
-// Usage: node scripts/check-pr-title.mjs "<PR title>"   exit 0 = ok, 1 = rejected
+// Usage: node scripts/check-pr-title.mts "<PR title>"   exit 0 = ok, 1 = rejected
 import { pathToFileURL } from 'node:url'
 
 export const titleTypes = ['feat', 'fix', 'docs', 'test', 'chore', 'ci', 'refactor']
@@ -11,7 +11,7 @@ const pattern = new RegExp(
 )
 
 // A title is one line: the squash commit subject must not swallow a body.
-export function checkPrTitle(title) {
+export function checkPrTitle(title: string): boolean {
   return !/[\r\n]/.test(title) && pattern.test(title)
 }
 

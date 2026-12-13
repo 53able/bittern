@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('..', import.meta.url))
 // Every shipped file must be text we can scan. Images, fonts or other binaries
 // need a provenance review before this list grows.
-const textExt = /\.(?:ts|tsx|mjs|js|cjs|json|css|html|svg|md|py)$/
+const textExt = /\.(?:ts|tsx|mts|mjs|js|cjs|json|css|html|svg|md|py)$/
 const shippedDirs = ['src', 'public', 'assets', 'scripts']
 // Binary test media with a documented, reproducible origin.
 const generatedFixtures = new Set(['png', 'webm', 'mp4'].map(ext => join('tests', 'fixtures', `attachment-preview.${ext}`)))

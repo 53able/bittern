@@ -26,7 +26,7 @@ jobs:
       - name: Check PR title follows Conventional Commits
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: node scripts/check-pr-title.mjs "$PR_TITLE"
+        run: node scripts/check-pr-title.mts "$PR_TITLE"
 
   typecheck:
     runs-on: ubuntu-latest

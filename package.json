@@ -10,7 +10,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "npm run typecheck && npm test",
-    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p scripts/tsconfig.json",
     "prestart": "npm run build",
     "pretest": "npm run build",
     "pretest:browser": "npm run build",
