@@ -26,6 +26,7 @@ Bittern は Vikunja のクリーンルーム実装です。リポジトリ全体
 ## Always
 
 - 変更後とコミット前に `npm run check` を実行する。
+- 画面（`src/web/`、`public/`）に触れる変更では、`npm run test:browser` も実行する。agent-browser がない環境では、画面テストを省いたことを報告する。理由: 兄弟要素の key の重複など、画面テストでしか検出できない不具合がある（018-focus-clues）。
 - NOTICE.md や README に法的な主張を書くときは、リポジトリで確認できる事実か、作成者の自己申告かを区別する。
 
 ## Owners

@@ -56,7 +56,7 @@ export interface Task extends TaskSummary, Record<DateField, string | null> {
   reminders: Reminder[] | null
   labels?: Label[] | null
   attachments?: Attachment[] | null
-  related_tasks?: Record<string, TaskSummary[]>
+  related_tasks?: Record<string, (TaskSummary & {done?: boolean})[]>
 }
 
 export interface Bucket {

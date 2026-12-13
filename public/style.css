@@ -527,6 +527,26 @@ dialog::backdrop { background: #173c2d60; }
 }
 #focusDone { margin-top: clamp(1.25rem, 3vw, 2.5rem); padding-inline: 1.15rem; }
 
+.focus-clues {
+  margin-top: 1.1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #dbe6dc;
+  display: grid;
+  gap: 0.75rem;
+  font-size: 0.87rem;
+}
+.focus-clues h2 { font-size: 0.82rem; font-weight: 700; color: var(--forest); }
+.focus-clues-section { display: grid; gap: 0.3rem; min-width: 0; }
+.focus-clues h3 { font-size: 0.78rem; font-weight: 650; color: var(--muted); }
+.focus-clues ul { display: grid; gap: 0.35rem; list-style: none; margin: 0; padding: 0; }
+.focus-clues li { min-width: 0; overflow-wrap: anywhere; }
+.focus-clues li time { display: block; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.focus-clues li p { white-space: pre-wrap; }
+.focus-clues li button { padding: 0.15rem 0.5rem; color: var(--forest); background: transparent; border-color: #c9d9cd; text-align: left; }
+.focus-clues-total, .focus-clues-empty, .focus-clues-loading { color: var(--muted); }
+.focus-clues-done { margin-left: 0.4rem; color: var(--muted); font-size: 0.75rem; }
+.focus-clues-error { color: #9b2c2c; }
+
 .focus-landscape {
   position: absolute;
   inset: 0 0 0 57%;

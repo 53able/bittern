@@ -21,6 +21,7 @@
 | BND-007 | 繰り返し | PATCH task, PUT bucket/tasks | 次の期限・列・通知時刻 | SQLite | 同一タスクを再開 | 完了再送前に期限を確認 | タスク所有者 | src/tasks/schedule.ts | docs/schedule-v2.json, tests/views.test.mts | observed | continue |
 | BND-008 | アプリ内通知 | notifications | 一覧・既読状態 | SQLite | 取得時に期限到来分を作成 | 同じタスクと時刻で重複防止 | タスク所有者 | src/details/notifications.ts | tests/api.test.mts, tests/browser.mts | observed | continue |
 | BND-009 | HTTP 配信 | GET, HEAD, /api/v2/ | 本文とヘッダー | なし | 静的ファイル取得 | 不明な画面は404、保護対象は認証を先に確認 | Hono, Node.js | src/server/app.ts, src/server/assets.ts | tests/http-contract.test.mts | observed | continue |
+| BND-010 | MCP 読み取り | stdio の JSON-RPC（initialize または server/discover、tools/list、tools/call） | 1人分のタスク、コメント、ラベル、添付のメタデータ、関連 | SQLite（読み取り専用で開く） | なし。取得内容は AI クライアントへ渡る | 応答ごとに独立、未対応の版は -32022 か対応版を返す | SQLite、`BITTERN_USER` | src/mcp/main.ts, src/mcp/protocol.ts, src/mcp/tools.ts | tests/mcp.test.mts, specs/019-mcp-read/plan.md | observed | continue |
 
 ## Stop decision
 

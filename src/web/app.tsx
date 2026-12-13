@@ -163,7 +163,7 @@ function Workspace({user,signOut,notify,notice}: {
           <small id="crumb">{project ? projects.find(p=>p.id===project.parent_project_id)?.title||'プロジェクト' : 'マイワークスペース'}</small>
           <input id="search" type="search" placeholder="タスクを検索" aria-label="タスクを検索" value={search} onInput={e=>setSearch(e.currentTarget.value)}/>
         </WorkspaceHeader>
-        <FocusPanel userId={user.id} state={state} back={()=>focus?.back()} end={complete=>void focus?.end(complete)}/>
+        <FocusPanel userId={user.id} api={api} state={state} back={()=>focus?.back()} end={complete=>void focus?.end(complete)}/>
         <TaskList {...{projects,tasks,current,view,project,board,buckets,destination,search,completed,notify}}
           focusEnabled={!!focus} hidden={state.open} focusResume={<Resume state={state} resume={()=>focus?.resume()}/>}
           onView={setView} onCompleted={setCompleted} onQuickAdd={quickAdd}

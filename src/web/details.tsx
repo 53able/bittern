@@ -13,7 +13,7 @@ export interface TaskDetailsProps {
   refresh: () => Promise<void>
 }
 
-const relationNames = {
+export const relationNames = {
   subtask: '子タスク',
   parenttask: '親タスク',
   related: '関連',
