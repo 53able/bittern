@@ -27,7 +27,7 @@ Execution mode: single-session（新しいファイルが中心で、diff は1�
 - Done when: `list_tasks` と `get_task` が AC2〜AC6 の形で応答する
 - Depends on: T2, T3
 - Files: `src/mcp/tools.ts`, `package.json`（`scripts.mcp`）
-- Verify: `npm run build && BITTERN_USER=<名前> npm run mcp` に手で JSON-RPC を送って確認する
+- Verify: `npm run build && BITTERN_USER=<名前> node dist/mcp/main.js` に手で JSON-RPC を送って確認する
 
 ## T5: テストを追加する
 - [x] Status

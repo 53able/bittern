@@ -12,7 +12,6 @@
   },
   "scripts": {
     "build": "node scripts/build.mts",
-    "mcp": "node dist/mcp/main.js",
     "check": "npm run typecheck && npm test",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p scripts/tsconfig.json && tsc -p tests/tsconfig.json",
     "prestart": "npm run build",
