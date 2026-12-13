@@ -58,21 +58,21 @@ Execution mode: single-session（既定）。T1〜T8 は合計15ファイル程�
 - Verify: `grep -c 'clone --branch vX.Y.Z' README.md`（1以上）、`grep -cE 'RELEASE_APP_CLIENT_ID|RELEASE_APP_PRIVATE_KEY|pr-title|typecheck|autorelease: pending' docs/release-setup.md`（5以上）、`npm run check`
 
 ## T9: 実装PRを作る（実装者はここで止まる）
-- [ ] Status
+- [x] Status
 - Done when: main 向けの PR が作られ、PR 本文に `docs/release-setup.md` へのリンクがある。タイトルは当初 `ci: リリース作業を release-please で自動化する`。2026-12-13 に `.mts` 化で直接起動のコマンドが変わったため、`feat!: リリースを自動化し、直接起動を node server.mts に変える` に変えた
 - Depends on: T8
 - Files: なし
 - Verify: `gh pr view --json title,baseRefName`。push と PR 作成の前に利用者の承認を得る
 
 ## T10: 本番を設定し、実装PRを merge する（所有者）
-- [ ] Status
+- [x] Status
 - Done when: 実装PRで `pr-title`・`typecheck`・`test` が成功してから merge され、merge 直後の release-please の実行が「secret が未設定です」で失敗し、リリースPRも tag も作られていない
 - Depends on: T9
 - Files: なし（App、ラベル、merge 方式、branch protection）
 - Verify: `gh api repos/53able/bittern/branches/main/protection --jq '.required_status_checks.contexts'`（3つ）、`gh run list --workflow release-please.yml -L 1`（failure）、`gh pr list --label 'autorelease: pending'`（0件）
 
 ## T11: v0.1.0 を作り、secret を登録する（所有者）
-- [ ] Status
+- [x] Status
 - Done when: `gh release view v0.1.0 --json tagName,targetCommitish` が `9ffc94f` を指す Release を返す。かつ secret 登録後の再実行で、5分以内に `0.2.0` のリリースPRが1本作られ、必須チェックが走る（実装PRが `feat!:` のため。0.x では破壊的変更も minor）
 - Depends on: T10
 - Files: なし
