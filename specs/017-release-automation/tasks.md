@@ -59,7 +59,7 @@ Execution mode: single-session（既定）。T1〜T8 は合計15ファイル程�
 
 ## T9: 実装PRを作る（実装者はここで止まる）
 - [ ] Status
-- Done when: タイトル `ci: リリース作業を release-please で自動化する` の PR が main 向けに作られ、PR 本文に `docs/release-setup.md` へのリンクがある
+- Done when: main 向けの PR が作られ、PR 本文に `docs/release-setup.md` へのリンクがある。タイトルは当初 `ci: リリース作業を release-please で自動化する`。2026-12-13 に `.mts` 化で直接起動のコマンドが変わったため、`feat!: リリースを自動化し、直接起動を node server.mts に変える` に変えた
 - Depends on: T8
 - Files: なし
 - Verify: `gh pr view --json title,baseRefName`。push と PR 作成の前に利用者の承認を得る
@@ -71,9 +71,9 @@ Execution mode: single-session（既定）。T1〜T8 は合計15ファイル程�
 - Files: なし（App、ラベル、merge 方式、branch protection）
 - Verify: `gh api repos/53able/bittern/branches/main/protection --jq '.required_status_checks.contexts'`（3つ）、`gh run list --workflow release-please.yml -L 1`（failure）、`gh pr list --label 'autorelease: pending'`（0件）
 
-## T11: secret を登録し v0.1.0 を作る（所有者）
+## T11: v0.1.0 を作り、secret を登録する（所有者）
 - [ ] Status
-- Done when: release-please を再実行して成功し、リリースPRが作られていない（`ci:` だけのため）。かつ `gh release view v0.1.0 --json tagName,targetCommitish` が `9ffc94f` を指す Release を返す
+- Done when: `gh release view v0.1.0 --json tagName,targetCommitish` が `9ffc94f` を指す Release を返す。かつ secret 登録後の再実行で、5分以内に `0.2.0` のリリースPRが1本作られ、必須チェックが走る（実装PRが `feat!:` のため。0.x では破壊的変更も minor）
 - Depends on: T10
 - Files: なし
 - Verify: 上記の `gh` コマンドと `gh workflow run release-audit.yml` の成功
@@ -90,8 +90,8 @@ Execution mode: single-session（既定）。T1〜T8 は合計15ファイル程�
 | --- | --- |
 | v0.1.0 が 9ffc94f を指す | T11 |
 | feat: で5分以内にリリースPR（版・lockfile・CHANGELOG） | T4（設定）、T12（実運用） |
-| 0.x で fix は patch、破壊的変更は minor | T4（設定）、T12（実運用。破壊的変更は発生まで未検証） |
-| リリースしない型ではリリースPRを作らない | T4（設定）、T11（`ci:` merge 後に作られない） |
+| 0.x で fix は patch、破壊的変更は minor | T4（設定）、T11（実装PRの `feat!:` で 0.2.0）、T12（fix は実運用） |
+| リリースしない型ではリリースPRを作らない | T4（設定）、T12（実運用） |
 | merge から10分以内に tag と Release、本文に PR 番号付き日本語見出し | T4（節見出しの設定）、T12 |
 | tag 時点の package.json の版 | T4（版の一致）、T12 |
 | 規約違反タイトルで merge 不可 | T2、T5、T10（branch protection） |

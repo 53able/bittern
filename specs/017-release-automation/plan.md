@@ -46,9 +46,9 @@ Spec: ./spec.md
 3. release-please の設定・manifest・`package.json` の版（理由：設定値のテストが対象ファイルを読む）
 4. workflow 3本（理由：1〜3のスクリプト名と job 名に依存する。job 名は branch protection の設定値になる）
 5. AGENTS.md・README・`docs/release-setup.md`（理由：job 名、secret 名、ファイル名を参照する）
-6. 実装PRを `ci:` タイトルで作る（理由：merge してもリリースが起きない型。実装者はここで止まり、所有者に `docs/release-setup.md` を渡す）
+6. 実装PRを作る（実装者はここで止まり、所有者に `docs/release-setup.md` を渡す）。タイトルは当初 `ci:` だった。2026-12-13、`.mts` 化で直接起動のコマンドが変わり spec の破壊的変更にあたるため、`feat!:` に変えた
 7. 所有者が App・ラベル・merge 方式・branch protection を設定し、実装PRで3つの必須チェックが走るのを確かめてから merge する。secret は merge 後の失敗確認まで登録しない（理由：secret 未設定時の失敗を本番で一度だけ確かめるため）
-8. 所有者が secret を登録して workflow を再実行し、v0.1.0 を作る（理由：`ci:` だけなのでリリースPRが作られないことも同時に確かめられる）
+8. 所有者が v0.1.0 を作ってから secret を登録し、workflow を再実行する（理由：最初のリリースPR 0.2.0 の比較元を v0.1.0 にするため。実装PRの `feat!:` で、0.x の破壊的変更が minor になることも確かめられる）
 9. 導入後の実 PR で残りの受け入れ基準を確かめ、`implementation_notes.md` に記録する
 
 ## Stop conditions / Escalation（問い合わせ先: 53able（AGENTS.md の Owners）。待機中は変更を進めない）

@@ -62,7 +62,7 @@ JSON
 
 ## 3. 実装PRを merge し、secret が無いときの停止を確かめる
 
-1. 実装PR（タイトル `ci: リリース作業を release-please で自動化する`）で `pr-title`、`typecheck`、`test` の3つが成功していることを確かめてから merge する。
+1. 実装PR（[#2](https://github.com/53able/bittern/pull/2)、タイトル `feat!: リリースを自動化し、直接起動を node server.mts に変える`）で `pr-title`、`typecheck`、`test` の3つが成功していることを確かめてから merge する。`feat!:` にしているのは、`.mjs` を `.mts` にしたことで直接起動のコマンドが `node server.mjs` から `node server.mts` に変わり、spec の定義で破壊的変更にあたるため。`npm start` は変わらない。
 2. merge で起動した release-please の実行が失敗し、ログに「secret が未設定です: RELEASE_APP_CLIENT_ID RELEASE_APP_PRIVATE_KEY」が出ることを確かめる。
 
 ```bash
@@ -71,18 +71,9 @@ gh pr list --repo 53able/bittern --label 'autorelease: pending'   # 0件
 gh api repos/53able/bittern/tags --jq 'length'                    # 0
 ```
 
-## 4. secret を登録して再実行する
+## 4. v0.1.0 を作る
 
-```bash
-repo=53able/bittern
-gh secret set RELEASE_APP_CLIENT_ID --repo "$repo" --body '<Client ID>'
-gh secret set RELEASE_APP_PRIVATE_KEY --repo "$repo" < path/to/key.pem
-gh workflow run release-please.yml --repo "$repo"
-```
-
-実行が成功し、リリースPRが作られないことを確かめる。main にあるのは `ci:` のコミットだけなので、リリースの対象が無いため。
-
-## 5. v0.1.0 を作る
+secret の登録より前に作る。最初のリリースPRの比較元を v0.1.0 にするため。
 
 ```bash
 gh release create v0.1.0 --repo 53able/bittern \
@@ -91,6 +82,24 @@ gh release create v0.1.0 --repo 53able/bittern \
 gh release view v0.1.0 --repo 53able/bittern --json tagName,targetCommitish
 gh workflow run release-audit.yml --repo 53able/bittern   # 成功する
 ```
+
+## 5. secret を登録して再実行する
+
+```bash
+repo=53able/bittern
+gh secret set RELEASE_APP_CLIENT_ID --repo "$repo" --body '<Client ID>'
+gh secret set RELEASE_APP_PRIVATE_KEY --repo "$repo" < path/to/key.pem
+gh workflow run release-please.yml --repo "$repo"
+gh pr list --repo "$repo" --label 'autorelease: pending'
+```
+
+実行が成功し、5分以内にリリースPR（`chore(main): release 0.2.0`）が1本できることを確かめる。実装PRは `feat!:` なので、0.x の間は minor が上がり 0.2.0 になる。次も確かめ、手順6の表の #1・#2・#6 として記録する。
+
+- CHANGELOG.md と `package.json`・`package-lock.json` の `version` の変更を含む。
+- 本文に実装PRのタイトルが破壊的変更として載る。
+- `pr-title`、`typecheck`、`test` が自動で走っている。
+
+このリリースPRの merge は、手順6の表の #4・#5 の確認を兼ねる。
 
 ## 6. 導入後の実 PR で確かめる
 
@@ -114,3 +123,12 @@ gh workflow run release-audit.yml --repo 53able/bittern   # 成功する
 - 停止：`gh workflow disable release-please.yml --repo 53able/bittern`。以後はリリースPRも tag も作られない。main への merge と必須チェックは影響を受けない。
 - 再開：`gh workflow enable release-please.yml --repo 53able/bittern`
 - 公開リポジトリの schedule workflow は、60日間リポジトリに活動が無いと GitHub が自動で無効にする。`release-audit` が止まっていないかは Actions 画面で確認する。
+
+## 実装PRそのものを差し戻すとき
+
+main の保護は `pr-title`・`typecheck`・`test` を必須にしている。差し戻しの PR では workflow ごと消えるので、このチェックが報告されず、そのままでは merge できない。次の順に行う。
+
+1. `gh workflow disable release-please.yml --repo 53able/bittern` と `gh workflow disable release-audit.yml --repo 53able/bittern` を実行する。
+2. 必須チェックを外す：`gh api -X DELETE repos/53able/bittern/branches/main/protection/required_status_checks`。
+3. 実装PRを revert する PR を作り、merge する。
+4. merge 方式（squash のみ）と、PR 必須の保護をどうするかを決める。作成済みの tag と Release は削除しない。
