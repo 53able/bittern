@@ -37,7 +37,24 @@ async function signInFromPage(secret: string) {
 async function openSettings() {
   await browser('click', '#account-settings')
   await browser('wait', '#settings-dialog[open]')
-  await until(`${text('#two-factor-state')} !== '確認中…'`)
+  await until(`!document.querySelector('#password-form .primary').disabled && ${text('#two-factor-state')} !== '確認中…'`)
+}
+async function checkLoadingLock() {
+  await evaluate(`(() => {
+    const send = window.fetch
+    const pending = new Promise(resolve => { window.releaseList = () => { window.fetch = send; resolve() } })
+    window.fetch = async (url, init) => {
+      if (String(url).endsWith('/list-sessions')) await pending
+      return send(url, init)
+    }
+    return true
+  })()`)
+  await browser('click', '#account-settings')
+  await browser('wait', '#settings-dialog[open]')
+  assert.equal(await evaluate(`document.querySelector('#password-form .primary').disabled`), true)
+  assert.equal(await evaluate(`document.querySelectorAll('#sessions button:enabled, #two-factor-enable button:enabled').length`), 0)
+  await evaluate('(window.releaseList(), true)')
+  await until(`!document.querySelector('#password-form .primary').disabled`)
 }
 async function notice(message: string) {
   await until(`[...document.querySelectorAll('#notice')].some(n => n.textContent === ${JSON.stringify(message)})`)
@@ -51,7 +68,10 @@ try {
   await signInFromPage(password)
   await until(`${text('#account')} === ${JSON.stringify(username)}`)
 
-  await openSettings()
+  await checkLoadingLock()
+  await browser('click', '#settings-close')
+  await checkLoadingLock()
+  console.log('PASS settings stay locked during the initial load and on reopening')
   await until(`document.querySelectorAll('#sessions li').length === 3`)
   assert.equal(await evaluate(`document.querySelectorAll('#sessions li[data-current]').length`), 1)
   // Neither the text nor the markup (attributes included) carries any session token.
@@ -118,7 +138,20 @@ try {
   assert.equal(await userStatus(await pageToken()), 200, 'the page uses the token issued on enabling')
 
   await browser('click', '#settings-close')
+  const offlineToken = await pageToken()
+  await evaluate(`(() => {
+    const send = window.fetch
+    window.fetch = (url, init) => String(url).endsWith('/sign-out') ? Promise.reject(new TypeError('offline')) : send(url, init)
+    window.restoreFetch = () => { window.fetch = send }
+    return true
+  })()`)
   await browser('click', '#logout')
+  await notice('この端末からログアウトしましたが、サーバーでセッションを終了できませんでした。')
+  assert.equal(await pageToken(), null)
+  assert.equal(await userStatus(offlineToken), 200)
+  await evaluate('(window.restoreFetch(), true)')
+  await auth.signOut(offlineToken)
+  console.log('PASS failed server sign-out leaves a warning on the login screen and clears the local token')
   await browser('wait', '#login [name=username]')
   await signInFromPage(newPassword)
   await browser('wait', '#code')

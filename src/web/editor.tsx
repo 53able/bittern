@@ -5,6 +5,7 @@ import type { TaskPatchInput } from '#server/tasks.js'
 import type { ApiClient } from './api.js'
 import { Details } from './details.js'
 import { Files } from './files.js'
+import { ActionButton, FieldSurface } from './glass-controls.js'
 import type { DateField, Project, Task } from './models.js'
 import { appendSchedule, Schedule, scheduleDraft } from './schedule.js'
 import { date, statuses } from './task-list.js'
@@ -12,6 +13,7 @@ import { date, statuses } from './task-list.js'
 interface EditorProps {
   kind: 'tasks' | 'projects'
   item?: Task | Project
+  headingId: string
   projects: Project[]
   destination?: Project
   tasks: Task[]
@@ -26,7 +28,7 @@ const dateFields = ['start_date', 'end_date', 'due_date'] as const
 const priorities = ['指定なし', 'P1', 'P2', 'P3', 'P4', 'P5']
 
 function dateField(name: DateField, label: string, task: Task | undefined) {
-  return <label>{label}<input type="date" name={name} defaultValue={date(task?.[name])} /></label>
+  return <label>{label}<FieldSurface><input type="date" name={name} defaultValue={date(task?.[name])} /></FieldSurface></label>
 }
 
 function editorFields(form: FormData, initial?: FormData) {
@@ -147,39 +149,51 @@ export function Editor(props: EditorProps) {
   const details = task?.id ? {item: task, tasks: props.tasks, api, notify, refresh} : undefined
   return <form id="editor" ref={formRef} onSubmit={save}>
     <div className="heading">
-      <h2>{isTask ? 'タスク' : 'プロジェクト'}を{item?.id ? '編集' : '追加'}</h2>
-      <button type="button" data-close aria-label="閉じる" onClick={close}>×</button>
+      <h2 id={props.headingId}>{`${isTask ? 'タスク' : 'プロジェクト'}を${item?.id ? '編集' : '追加'}`}</h2>
+      <ActionButton type="button" data-close aria-label="閉じる" onClick={close}>×</ActionButton>
     </div>
-    <label>タイトル<input name="title" maxLength={250} autoFocus required defaultValue={item?.title ?? ''} /></label>
-    <label>説明<textarea name="description" rows={3} defaultValue={item?.description ?? ''} /></label>
+    <label>タイトル
+      <FieldSurface><input name="title" maxLength={250} autoFocus required defaultValue={item?.title ?? ''} /></FieldSurface>
+    </label>
+    <label>説明
+      <FieldSurface><textarea name="description" rows={3} defaultValue={item?.description ?? ''} /></FieldSurface>
+    </label>
     {isTask ? <>
       <div className="pair">
-        <label>プロジェクト<select name="project_id" defaultValue={projectId}>{choices}</select></label>
-        <label>進捗<select name="status" defaultValue={task?.status ?? 'todo'}>
-          {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
+        <label>プロジェクト<FieldSurface><select name="project_id" defaultValue={projectId}>{choices}</select></FieldSurface></label>
+        <label>進捗
+          <FieldSurface><select name="status" defaultValue={task?.status ?? 'todo'}>
+            {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></FieldSurface>
+        </label>
       </div>
       <div className="pair">
         {dateField('due_date', '期限', task)}
-        <label>優先度<select name="priority" defaultValue={task?.priority ?? 0}>
-          {priorities.map((label, value) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
+        <label>優先度
+          <FieldSurface><select name="priority" defaultValue={task?.priority ?? 0}>
+            {priorities.map((label, value) => <option key={value} value={value}>{label}</option>)}
+          </select></FieldSurface>
+        </label>
       </div>
       <div className="pair">
         {dateField('start_date', '開始日', task)}{dateField('end_date', '終了日', task)}
       </div>
-      <label>タグ（カンマ区切り）<input name="tags" defaultValue={task?.tags?.join(', ') ?? ''} /></label>
+      <label>タグ（カンマ区切り）
+        <FieldSurface><input name="tags" defaultValue={task?.tags?.join(', ') ?? ''} /></FieldSurface>
+      </label>
     </> : <>
-      <label>親プロジェクト<select name="parent_project_id" defaultValue={project?.parent_project_id || 0}>
-        <option value={0}>なし</option>{choices}
-      </select></label>
+      <label>親プロジェクト
+        <FieldSurface><select name="parent_project_id" defaultValue={project?.parent_project_id || 0}>
+          <option value={0}>なし</option>{choices}
+        </select></FieldSurface>
+      </label>
       <label><input type="checkbox" name="is_archived" defaultChecked={!!project?.is_archived} /> アーカイブ</label>
     </>}
     <label><input type="checkbox" name="is_favorite" defaultChecked={!!item?.is_favorite} /> お気に入り</label>
     {isTask && <Schedule draft={schedule} onChange={setSchedule} />}
     <div className="actions">
       {item?.id && <button className="danger" type="button" disabled={busy} onClick={remove}>削除</button>}
-      <button className="primary" disabled={busy}>保存</button>
+      <ActionButton className="primary" disabled={busy}>保存</ActionButton>
     </div>
     {details && <><Details {...details} /><Files key={details.item.id} {...details} /></>}
   </form>

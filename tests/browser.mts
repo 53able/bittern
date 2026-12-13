@@ -85,7 +85,7 @@ try{
   assert.equal((await call('GET','/projects/'+p.id+'/tasks')).total,2)
   for(let i=0;i<50;i++)await call('POST','/projects/'+p.id+'/tasks',{title:'Card '+i})
   await browser('click','[data-page="'+p.id+'"]')
-  await browser('click','[data-view=board]')
+  await browser('find','role','radio','click','--name','カンバン','--exact')
   await browser('wait','#newBucket')
   await browser('wait', list, '--state', 'detached')
   await browser('wait','[data-move="'+t.id+'"]')
@@ -105,7 +105,7 @@ try{
   await browser('wait','[data-download]')
   assert.equal((await call('GET','/tasks/'+t.id+'/attachments')).items[0].file.name,'boundaries.md')
   await browser('press','Escape')
-  await browser('click','[data-view=list]')
+  await browser('find','role','radio','click','--name','リスト','--exact')
   await browser('wait', list + ' [data-task="'+t.id+'"]')
   await browser('click', list + ' [data-task="'+t.id+'"]')
   await browser('select','#schedule-repeat','weekly')
@@ -123,7 +123,7 @@ try{
   assert.equal(next.done,false)
   assert.ok(Date.parse(next.due_date)>Date.parse(scheduled.due_date))
   await browser('click','[data-page="'+p.id+'"]')
-  await browser('click','[data-view=board]')
+  await browser('find','role','radio','click','--name','カンバン','--exact')
   await browser('wait','[data-move="'+t.id+'"]')
   let bucketReads=0
   server.on('request',request=>{

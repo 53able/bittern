@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { FocusState } from './focus.js'
 import { FocusQuestion } from './focus-question.js'
+import { ActionButton } from './glass-controls.js'
 import { date } from './task-list.js'
 
 export function FocusPanel({state, back, end, userId}: {
@@ -25,8 +26,8 @@ export function FocusPanel({state, back, end, userId}: {
   const deadline = open ? date(task?.due_date) : ''
   return <section id="focusPanel" ref={panel} className="focus-panel" aria-labelledby="focusTitle" hidden={!open}>
     <div className="focus-top">
-      <button type="button" id="focusBack" onClick={back}><span aria-hidden="true">← </span>一覧に戻る</button>
-      <button type="button" id="focusClear" disabled={busy} onClick={()=>end(false)}>集中を解除</button>
+      <ActionButton type="button" id="focusBack" onClick={back}><span aria-hidden="true">← </span>一覧に戻る</ActionButton>
+      <ActionButton type="button" id="focusClear" disabled={busy} onClick={()=>end(false)}>集中を解除</ActionButton>
     </div>
     <div className="focus-card">
       <div className="focus-landscape" aria-hidden="true">
@@ -40,7 +41,7 @@ export function FocusPanel({state, back, end, userId}: {
           <FocusQuestion key={userId + ':' + state.generation} userId={userId} task={task}
             generation={state.generation} busy={busy}/>}
         <p id="focusDue" className="focus-due" hidden={!deadline}>期限 <time dateTime={deadline}>{deadline}</time></p>
-        <button type="button" id="focusDone" className="primary" disabled={busy} onClick={()=>end(true)}>{busy?'確認中…':'完了する'}</button>
+        <ActionButton type="button" id="focusDone" className="primary" disabled={busy} onClick={()=>end(true)}>{busy?'確認中…':'完了する'}</ActionButton>
       </div>
     </div>
   </section>
@@ -49,7 +50,7 @@ export function FocusPanel({state, back, end, userId}: {
 export function Resume({state, resume}: {state: FocusState, resume: () => void}) {
   return <div id="focusResumeStrip" className="focus-resume" hidden={state.open || !state.task}>
     <div><small>集中しているタスク</small><p id="focusResumeTitle">{state.task?.title}</p></div>
-    <button type="button" id="focusResume" disabled={state.busy} onClick={resume}>集中に戻る <span aria-hidden="true">→</span></button>
+    <ActionButton type="button" id="focusResume" disabled={state.busy} onClick={resume}>集中に戻る <span aria-hidden="true">→</span></ActionButton>
   </div>
 }
 
@@ -77,8 +78,8 @@ export function FocusSwitch({comparison, onDecision}: {comparison: Comparison, o
       </dl>
       <p>今の一件は未完了のまま一覧に残ります。</p>
       <div className="focus-switch-actions">
-        <button id="focusSwitchCancel" value="cancel">キャンセル</button>
-        <button id="focusSwitchConfirm" className="primary" value="switch">切り替える</button>
+        <ActionButton id="focusSwitchCancel" value="cancel">キャンセル</ActionButton>
+        <ActionButton id="focusSwitchConfirm" className="primary" value="switch">切り替える</ActionButton>
       </div>
     </form>
   </dialog>

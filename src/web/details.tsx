@@ -3,6 +3,7 @@ import type { ComponentProps, CSSProperties, KeyboardEvent, ReactNode } from 're
 import { collectPages, read } from './rpc.js'
 import type { ApiClient } from './api.js'
 import { errorMessage } from './errors.js'
+import { ActionButton, FieldSurface } from './glass-controls.js'
 import type { Comment, Task } from './models.js'
 
 export interface TaskDetailsProps {
@@ -116,8 +117,9 @@ function usePanel<T>(
   return { state, busy, version, load, mutate }
 }
 
-function DetailButton({ action, ...props }: ComponentProps<'button'> & { action: string }) {
-  return <button {...props} type="button" data-detail-action={action} />
+function DetailButton({ action, glass, ...props }: ComponentProps<'button'> & { action: string; glass?: boolean }) {
+  const Button = glass ? ActionButton : 'button'
+  return <Button {...props} type="button" data-detail-action={action} />
 }
 
 function Empty({ children }: { children: ReactNode }) {
@@ -144,7 +146,7 @@ function Panel<T>({ name, active, panel, children }: {
     {state.status === 'loading' && active && <Empty>読み込み中…</Empty>}
     {state.status === 'error' && <>
       <p role="alert" className="task-detail-error">{state.message}</p>
-      <DetailButton action="retry" disabled={busy} onClick={() => void load()}>再読み込み</DetailButton>
+      <DetailButton action="retry" glass disabled={busy} onClick={() => void load()}>再読み込み</DetailButton>
     </>}
     {state.status === 'ready' && <Fragment key={version}>{children(state.data)}</Fragment>}
   </div>
@@ -189,11 +191,11 @@ function CommentCard({ comment, canEdit, busy, api, taskId, mutate }: {
       }}>削除</DetailButton>
     </div>}
     {editing && <div className="task-comment-edit">
-      <label>コメントを編集<textarea ref={draft} data-detail-input="edit-comment" rows={3}
-        defaultValue={comment.comment} /></label>
+      <label>コメントを編集<FieldSurface><textarea ref={draft} data-detail-input="edit-comment" rows={3}
+        defaultValue={comment.comment} /></FieldSurface></label>
       <div className="task-detail-actions">
-        <DetailButton action="cancel-comment" disabled={busy} onClick={() => setEditing(false)}>キャンセル</DetailButton>
-        <DetailButton action="save-comment" className="primary" disabled={busy} onClick={() => {
+        <DetailButton action="cancel-comment" glass disabled={busy} onClick={() => setEditing(false)}>キャンセル</DetailButton>
+        <DetailButton action="save-comment" glass className="primary" disabled={busy} onClick={() => {
           void mutate(() => route.$put({ param, json: { comment: readCommentText(draft.current) } }))
         }}>変更を保存</DetailButton>
       </div>
@@ -220,8 +222,8 @@ function CommentsPanel({ item, api, notify, active }: SectionProps) {
       {!comments.length && <Empty>コメントはまだありません</Empty>}
     </div>
     <div className="task-detail-compose">
-      <label>コメントを書く<textarea ref={draft} data-detail-input="comment" rows={2} /></label>
-      <DetailButton action="post-comment" className="primary" disabled={panel.busy} onClick={() => {
+      <label>コメントを書く<FieldSurface><textarea ref={draft} data-detail-input="comment" rows={2} /></FieldSurface></label>
+      <DetailButton action="post-comment" glass className="primary" disabled={panel.busy} onClick={() => {
         void panel.mutate(() => api.client.tasks[':taskId{[0-9]+}'].comments.$post({
           param: { taskId }, json: { comment: readCommentText(draft.current) },
         }))
@@ -284,24 +286,24 @@ function LabelsPanel({ item, api, notify, refresh, active }: SectionProps) {
       {!assigned.length && <Empty>ラベルはまだありません</Empty>}
     </div>
     <div className="task-detail-compose">
-      <label>既存のラベル<select ref={select} data-detail-input="label-id" disabled={!available.length}
+      <label>既存のラベル<FieldSurface><select ref={select} data-detail-input="label-id" disabled={!available.length}
         defaultValue={available.some(label => String(label.id) === preselect) ? preselect : ''}>
         <option value="">{available.length ? 'ラベルを選択' : '付けられるラベルがありません'}</option>
         {available.map(label => <option key={label.id} value={label.id}>{label.title}</option>)}
-      </select></label>
-      <DetailButton action="assign-label" disabled={panel.busy || !available.length} onClick={() => {
+      </select></FieldSurface></label>
+      <DetailButton action="assign-label" glass disabled={panel.busy || !available.length} onClick={() => {
         setPreselect('')
         void panel.mutate(() => assign(select.current?.value ?? ''))
       }}>付ける</DetailButton>
     </div>
     <div className="task-detail-compose">
-      <label>新しいラベル<input ref={draft} type="text" data-detail-input="label-title" maxLength={250}
+      <label>新しいラベル<FieldSurface><input ref={draft} type="text" data-detail-input="label-title" maxLength={250}
         placeholder="例：確認待ち" onKeyDown={event => {
           if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
           event.preventDefault()
           create()
-        }} /></label>
-      <DetailButton action="create-label" className="primary" disabled={panel.busy} onClick={create}>作成して付ける</DetailButton>
+        }} /></FieldSurface></label>
+      <DetailButton action="create-label" glass className="primary" disabled={panel.busy} onClick={create}>作成して付ける</DetailButton>
     </div>
   </>}</Panel>
 }
@@ -328,14 +330,14 @@ function RelationsPanel({ item, tasks, api, notify, refresh, active }: SectionPr
       {!relations.length && <Empty>関連タスクはまだありません</Empty>}
     </div>
     <div className="task-detail-compose task-detail-relation-form">
-      <label>関係<select ref={kind} data-detail-input="relation-kind">
+      <label>関係<FieldSurface><select ref={kind} data-detail-input="relation-kind">
         {Object.entries(relationNames).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-      </select></label>
-      <label>タスク<select ref={other} data-detail-input="relation-task">
+      </select></FieldSurface></label>
+      <label>タスク<FieldSurface><select ref={other} data-detail-input="relation-task">
         <option value="">タスクを選択</option>
         {tasks.filter(task => task.id !== item.id).map(task => <option key={task.id} value={task.id}>{task.title}</option>)}
-      </select></label>
-      <DetailButton action="add-relation" className="primary" disabled={panel.busy} onClick={() => {
+      </select></FieldSurface></label>
+      <DetailButton action="add-relation" glass className="primary" disabled={panel.busy} onClick={() => {
         void panel.mutate(() => {
           const otherTaskId = other.current?.value
           if (!otherTaskId) throw Error('タスクを選択してください')
@@ -372,12 +374,12 @@ export function Details(props: TaskDetailsProps) {
 
   return <section className="task-details" aria-label="タスク詳細">
     <div className="task-detail-tabs" role="tablist" aria-label="タスク詳細">
-      {sectionKeys.map(key => <button key={key} type="button" id={'task-detail-tab-' + key}
+      {sectionKeys.map(key => <ActionButton key={key} type="button" id={'task-detail-tab-' + key}
         ref={button => { if (button) tabs.current[key] = button }}
         data-detail-tab={key} role="tab" aria-controls={'task-detail-' + key} aria-selected={active === key}
         tabIndex={active === key ? 0 : -1} onClick={() => setActive(key)} onKeyDown={event => onTabKey(event, key)}>
         {sections[key]}
-      </button>)}
+      </ActionButton>)}
     </div>
     <CommentsPanel key={'comments:' + props.item.id} {...props} active={active === 'comments'} />
     <LabelsPanel key={'labels:' + props.item.id} {...props} active={active === 'labels'} />

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { focusStore } from './focus-store.js'
+import { ActionButton, FieldSurface } from './glass-controls.js'
 import { questionStore, type Question } from './question-store.js'
 import type { Task } from './models.js'
 
@@ -123,21 +124,23 @@ export function FocusQuestion({userId, task, generation, busy}: {
       </div>
     </div> : editing ? <form onSubmit={event => { event.preventDefault(); submit() }}>
       <label htmlFor="questionInput">今回、何を明らかにしたいですか？</label>
-      <input ref={input} id="questionInput" value={draft} disabled={disabled}
-        onChange={e => { setDraft(e.target.value); setError('') }}
-        onPaste={e => {
-          if (/[\r\n\u2028\u2029]/.test(e.clipboardData.getData('text'))) {
-            e.preventDefault()
-            setError('問いは一行で入力してください。')
-          }
-        }}
-        onKeyDown={e => {
-          if (e.key === 'Enter' && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault()
-        }}/>
+      <FieldSurface>
+        <input ref={input} id="questionInput" value={draft} disabled={disabled}
+          onChange={e => { setDraft(e.target.value); setError('') }}
+          onPaste={e => {
+            if (/[\r\n\u2028\u2029]/.test(e.clipboardData.getData('text'))) {
+              e.preventDefault()
+              setError('問いは一行で入力してください。')
+            }
+          }}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault()
+          }}/>
+      </FieldSurface>
       <div className="question-actions">
         <small>{[...draft.trim()].length} / 200</small>
-        <button type="button" id="questionCancel" disabled={disabled} onClick={cancel}>キャンセル</button>
-        <button id="questionSave" className="primary" disabled={disabled}>保存</button>
+        <ActionButton type="button" id="questionCancel" disabled={disabled} onClick={cancel}>キャンセル</ActionButton>
+        <ActionButton id="questionSave" className="primary" disabled={disabled}>保存</ActionButton>
       </div>
     </form> : saved?.text ? <div className="question-note">
       <small>今回の問い</small>
@@ -146,7 +149,7 @@ export function FocusQuestion({userId, task, generation, busy}: {
         <button id="questionEdit" disabled={disabled} onClick={edit}>編集</button>
         <button id="questionDelete" disabled={disabled} onClick={() => void save('', saved.version)}>消去</button>
       </div>
-    </div> : <button id="questionAdd" disabled={disabled} onClick={edit}>問いを追加</button>}
+    </div> : <ActionButton id="questionAdd" disabled={disabled} onClick={edit}>問いを追加</ActionButton>}
     {error && <p role="alert" id="questionError">{error}</p>}
   </div>
 }

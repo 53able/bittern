@@ -19,23 +19,22 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
   const [twoFactor, setTwoFactor] = useState<boolean>()
   const [enrolment, setEnrolment] = useState<Enrolment>()
   const [busy, setBusy] = useState(false)
-  // Set when the settings could not be read back: what is shown may be out of date, so
-  // nothing can be changed until they are reloaded.
-  const [stale, setStale] = useState(false)
-  const locked = busy || stale
+  const [status, setStatus] = useState<'loading' | 'ready' | 'stale'>('loading')
+  const locked = busy || status !== 'ready'
+  const latestLoad = useRef(0)
 
-  async function load() {
-    const [list, enabled] = await Promise.all([listSessions(), twoFactorEnabled()])
-    setSessions(list.toSorted((a, b) => Number(b.current) - Number(a.current)))
-    setTwoFactor(enabled)
-    setStale(false)
-  }
-  /** Loads the settings; on failure they are marked stale and the reason is shown. */
   async function reload() {
+    const id = ++latestLoad.current
+    setStatus('loading')
     try {
-      await load()
+      const [list, enabled] = await Promise.all([listSessions(), twoFactorEnabled()])
+      if (id !== latestLoad.current) return
+      setSessions(list.toSorted((a, b) => Number(b.current) - Number(a.current)))
+      setTwoFactor(enabled)
+      setStatus('ready')
     } catch (error) {
-      if (!(error instanceof SessionExpired)) setStale(true)
+      if (id !== latestLoad.current) return
+      setStatus('stale')
       throw error
     }
   }
@@ -43,6 +42,8 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
     if (!open) return
     dialog.current?.showModal()
     reload().catch(failed)
+    // A previous opening must not unlock a dialog still waiting for its own data.
+    return () => { latestLoad.current++ }
   }, [open])
   /** An expired session goes back to the sign-in screen, as /api/v2 does on 401. */
   function failed(error: unknown) {
@@ -72,7 +73,7 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
         await reload()
       } catch (error) {
         if (error instanceof SessionExpired) throw error
-        notify((message ? message + '。' : '') + '一覧を更新できませんでした（' + errorMessage(error) + '）。開き直してください')
+        notify((message ? message + '。' : '') + '一覧を更新できませんでした（' + errorMessage(error) + '）。読み込み直してください')
         return
       }
       if (message) notify(message)
@@ -87,11 +88,8 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
   return <dialog id="settings-dialog" ref={dialog} onCancel={close}>
     <div className="settings">
       <header><h2>アカウント設定</h2><button type="button" id="settings-close" onClick={close}>閉じる</button></header>
-      {stale && <p id="settings-stale">設定を読み込めませんでした。読み込み直すまで変更できません。
-        <button type="button" id="settings-reload" disabled={busy} onClick={async () => {
-          setBusy(true)
-          try { await reload() } catch (error) { failed(error) } finally { setBusy(false) }
-        }}>読み込み直す</button></p>}
+      {status === 'stale' && <p id="settings-stale">設定を読み込めませんでした。読み込み直すまで変更できません。
+        <button type="button" id="settings-reload" disabled={busy} onClick={() => void reload().catch(failed)}>読み込み直す</button></p>}
 
       <section aria-labelledby="password-heading">
         <h3 id="password-heading">パスワード</h3>

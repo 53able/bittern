@@ -1,10 +1,10 @@
 import { Fragment, useState } from 'react'
-import type { CSSProperties, FormEvent, ReactNode } from 'react'
+import type { ComponentProps, ComponentType, CSSProperties, FormEvent, ReactNode } from 'react'
 import type { Bucket, Project, ProjectView, Task } from './models.js'
 
 export const statuses = {todo:'未着手', doing:'進行中', done:'完了'}
 const groups = {all:'すべてのタスク', repeating:'繰り返し', today:'今日まで', starred:'お気に入り', archived:'アーカイブ'}
-const views = {list:'リスト', board:'カンバン', table:'テーブル', gantt:'ガント'}
+export const views = {list:'リスト', board:'カンバン', table:'テーブル', gantt:'ガント'}
 export const date = (iso?: string | null) => iso?.slice(0,10) || ''
 export const today = () => new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)
 
@@ -37,14 +37,20 @@ export function listRow(t: Task, project: Project | undefined, current: PageKey,
 }
 
 type ListRow = ReturnType<typeof listRow>
+interface Controls {
+  ActionButton: ComponentType<ComponentProps<'button'>>
+  FieldSurface: ComponentType<{children: ReactNode}>
+}
+
 interface NavProps {
   projects: Project[]
   current: PageKey
   onNavigate: (page: PageKey) => void
   onNewProject: () => void
+  ActionButton: Controls['ActionButton']
 }
 
-export function Nav({ projects, current, onNavigate, onNewProject }: NavProps) {
+export function Nav({ projects, current, onNavigate, onNewProject, ActionButton }: NavProps) {
   const button = (page: PageKey, title: string) =>
     <button key={page} data-page={page} className={current === page ? 'active' : ''}
       onClick={() => onNavigate(page)}>{title}</button>
@@ -60,7 +66,7 @@ export function Nav({ projects, current, onNavigate, onNewProject }: NavProps) {
     {(Object.keys(groups) as Group[]).map(key => button(key, groups[key]))}
     <h3>プロジェクト</h3>
     {branch(0, 0)}
-    <button id="newProject" onClick={onNewProject}>＋ プロジェクトを追加</button>
+    <ActionButton id="newProject" onClick={onNewProject}>＋ プロジェクトを追加</ActionButton>
   </nav>
 }
 
@@ -78,7 +84,7 @@ interface ListActions {
   onMove: (id: number, key: string) => Action
 }
 
-interface TaskListProps extends ListActions {
+interface TaskListProps extends ListActions, Controls {
   projects: Project[]
   tasks: Task[]
   current: PageKey
@@ -92,10 +98,10 @@ interface TaskListProps extends ListActions {
   hidden?: boolean
   search: string
   completed: boolean
-  onView: (view: ViewKind) => Action
+  viewControl: ReactNode
+  createControl: ReactNode
   onCompleted: (completed: boolean) => void
   onSettings: () => Action
-  onCreate: () => Action
   onQuickAdd: (title: string) => Promise<void>
   notify: (message: string) => void
 }
@@ -121,6 +127,7 @@ function bySort(sort: Sort, a: Task, b: Task) {
 
 export function TaskList(props: TaskListProps) {
   const { projects, tasks, current, view, project, destination, search, completed, hidden, focusResume } = props
+  const { ActionButton, FieldSurface } = props
   const [sort, setSort] = useState<Sort>('id')
   const [quickTitle, setQuickTitle] = useState('')
   const [adding, setAdding] = useState(false)
@@ -160,7 +167,7 @@ export function TaskList(props: TaskListProps) {
   const star = (task: Task) => run(() => props.onStar(task))
   let results: ReactNode
   if (view === 'board') {
-    results = <Board project={project} board={props.board} buckets={props.buckets} tasks={visible} row={row}
+    results = <Board {...{ActionButton,FieldSurface}} project={project} board={props.board} buckets={props.buckets} tasks={visible} row={row}
       onTask={edit} onStar={star} onBoard={id => run(() => props.onBoard(id))}
       onBoardEdit={(kind, bucket) => run(() => props.onBoardEdit(kind, bucket))}
       onMove={(id, key) => run(() => props.onMove(id, key))} />
@@ -181,29 +188,25 @@ export function TaskList(props: TaskListProps) {
   return <section id="taskList" className="content" hidden={hidden}>
     <div className="heading">
       <h1 id="title" tabIndex={-1}>{title}</h1>
-      <button id="settings" hidden={!project} onClick={() => run(props.onSettings)}>設定</button>
-      <button id="create" className="primary" hidden={!canAdd} onClick={() => run(props.onCreate)}>＋ タスクを追加</button>
+      <ActionButton id="settings" hidden={!project} onClick={() => run(props.onSettings)}>設定</ActionButton>
+      {canAdd && props.createControl}
     </div>
     <p id="summary">{items.filter(task => !task.done).length} 件の未完了　/　全 {items.length} 件</p>
     {focusResume}
     <div className="toolbar">
-      <div id="views">
-        {(Object.keys(views) as ViewKind[]).map(kind =>
-          <button key={kind} data-view={kind} className={view === kind ? 'active' : ''}
-            onClick={() => run(() => props.onView(kind))}>{views[kind]}</button>)}
-      </div>
+      <div id="views">{props.viewControl}</div>
       <label hidden={view === 'board'}><input id="completed" type="checkbox" checked={completed}
         onChange={event => props.onCompleted(event.currentTarget.checked)} /> 完了を表示</label>
-      <select id="sort" aria-label="並び順" value={sort} onChange={event => setSort(event.currentTarget.value as Sort)}>
+      <FieldSurface><select id="sort" aria-label="並び順" value={sort} onChange={event => setSort(event.currentTarget.value as Sort)}>
         <option value="id">作成順</option>
         <option value="due">期限順</option>
         <option value="priority">優先度順</option>
-      </select>
+      </select></FieldSurface>
     </div>
     <form id="quick" hidden={!canAdd} onSubmit={quickAdd}>
-      <input name="title" placeholder="＋ タスク名を入力して Enter" required maxLength={250}
-        aria-label="新しいタスク" value={quickTitle} onChange={event => setQuickTitle(event.currentTarget.value)} />
-      <button disabled={adding}>追加</button>
+      <FieldSurface><input name="title" placeholder="タスク名 → Enter" required maxLength={250}
+        aria-label="新しいタスク" value={quickTitle} onChange={event => setQuickTitle(event.currentTarget.value)} /></FieldSurface>
+      <ActionButton disabled={adding}>追加</ActionButton>
     </form>
     <div id="results">{results}</div>
   </section>
@@ -257,7 +260,7 @@ function TaskRow({ row, onTask, onCheck, onStar, onFocus }: TaskRowProps) {
   </div>
 }
 
-interface BoardProps extends Pick<ListActions, 'onTask' | 'onStar' | 'onBoard' | 'onBoardEdit' | 'onMove'> {
+interface BoardProps extends Controls, Pick<ListActions, 'onTask' | 'onStar' | 'onBoard' | 'onBoardEdit' | 'onMove'> {
   project?: Project
   board?: ProjectView
   buckets: Bucket[]
@@ -265,7 +268,7 @@ interface BoardProps extends Pick<ListActions, 'onTask' | 'onStar' | 'onBoard' |
   row: (task: Task) => ListRow
 }
 
-function Board({ project, board, buckets, tasks, row, onTask, onStar, onBoard, onBoardEdit, onMove }: BoardProps) {
+function Board({ project, board, buckets, tasks, row, ActionButton, FieldSurface, onTask, onStar, onBoard, onBoardEdit, onMove }: BoardProps) {
   const manual = board?.bucket_configuration_mode === 'manual'
   const columns = board
     ? buckets.map(bucket => ({
@@ -277,13 +280,13 @@ function Board({ project, board, buckets, tasks, row, onTask, onStar, onBoard, o
 
   return <>
     {board && <div className="board-tools">
-      <select id="boardChoice" aria-label="ボード" value={board.id}
+      <FieldSurface><select id="boardChoice" aria-label="ボード" value={board.id}
         onChange={event => void onBoard(Number(event.currentTarget.value))}>
         {project?.views.filter(candidate => candidate.view_kind === 'kanban').map(candidate =>
           <option key={candidate.id} value={candidate.id}>{candidate.title}</option>)}
-      </select>
-      <button id="newBoard" onClick={() => void onBoardEdit('board')}>＋ ボード</button>
-      {manual && <button id="newBucket" onClick={() => void onBoardEdit('bucket')}>＋ 列を追加</button>}
+      </select></FieldSurface>
+      <ActionButton id="newBoard" onClick={() => void onBoardEdit('board')}>＋ ボード</ActionButton>
+      {manual && <ActionButton id="newBucket" onClick={() => void onBoardEdit('bucket')}>＋ 列を追加</ActionButton>}
     </div>}
     <div className="board" style={columnsStyle}>
       {columns.map(({ key, name, bucket, memberIds }) => {

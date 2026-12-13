@@ -12,7 +12,6 @@ const textExt = /\.(?:ts|tsx|mts|mjs|js|cjs|json|css|html|svg|md|py)$/
 const shippedDirs = ['src', 'public', 'assets', 'scripts']
 // Binary test media with a documented, reproducible origin.
 const generatedFixtures = new Set(['png', 'webm', 'mp4'].map(ext => join('tests', 'fixtures', `attachment-preview.${ext}`)))
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
 const allowedLicenses = new Set<string | undefined>(['MIT', 'ISC', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD'])
 
 async function walk(dir: string): Promise<string[]> {
@@ -137,14 +136,22 @@ test('the build ships full license texts for bundled and runtime dependencies', 
   const notices = await readFile(file, 'utf8')
   // Every package installed for production can be loaded at runtime (better-auth pulls
   // in kysely, jose and others), so the notices must cover the whole production tree.
-  const lock: { packages: Record<string, { license?: string, dev?: boolean, devOptional?: boolean }> } =
+  const lock: { packages: Record<string, { version: string, license?: string, dev?: boolean, devOptional?: boolean }> } =
     JSON.parse(await readFile(join(root, 'package-lock.json'), 'utf8'))
   const runtime = Object.entries(lock.packages).filter(([path, info]) => path && !info.dev && !info.devOptional)
   assert.ok(runtime.some(([path]) => path === 'node_modules/scheduler'), 'react-dom\'s scheduler should be a runtime package')
   for (const [path, info] of runtime) {
     const name = path.replace(/^.*node_modules\//, '')
-    assert.match(notices, new RegExp(`^${escapeRegExp(name)}@\\S+ \\(${escapeRegExp(info.license ?? '')}\\)$`, 'm'),
+    assert.ok(notices.includes(`${name}@${info.version} (${info.license})\n`),
       `${name} (${info.license}) is installed for production but missing from THIRD-PARTY-LICENSES.txt`)
   }
   assert.match(notices, /Permission is hereby granted, free of charge/)
+})
+
+test('the build includes the licenses for the copied glass components and generated CSS', async () => {
+  const notices = await readFile(join(root, 'dist/THIRD-PARTY-LICENSES.txt'), 'utf8')
+  for (const license of ['src/web/liquid-glass/LICENSE.md', 'node_modules/tailwindcss/LICENSE']) {
+    const licenseText = await readFile(join(root, license), 'utf8')
+    assert.ok(notices.includes(licenseText.trim()), `${license} is missing from the build notices`)
+  }
 })

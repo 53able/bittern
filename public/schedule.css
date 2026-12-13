@@ -52,3 +52,8 @@
   justify-self: start;
   font-size: 0.82rem;
 }
+
+.schedule-reminder-heading button {
+  color: #8f2f29;
+  border-color: #a46b64;
+}
