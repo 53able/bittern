@@ -62,3 +62,16 @@ main 向けの差分全体（018 と 019、main への追従を含む）を、�
   - serverInfo の version を `'1'` に固定している点。クライアントの動作に影響せず、package.json を読む処理を増やすほどの利点がない。
   - SQLite のエラー文をそのまま返す点。利用者本人の手元の DB で、送り先は本人が選んだクライアントなので、原因が分かる方を優先する。
   - 番号の振り直しをマージコミットに含めた点。squash merge で1コミットになる。
+
+## 実クライアントと他の利用者の関連の確認（2026-12-13）
+
+一時 DB（作業用の架空データ）で確認した。
+
+- **実クライアント:** Claude Code 2.1.346 を `claude -p --mcp-config <設定> --strict-mcp-config` で起動し、README と同じ形（command `node`、args `dist/mcp/main.js`、env `BITTERN_USER`、`DB_PATH`）で登録した。
+  - 状態は `connected` で、`list_tasks` と `get_task` の2つが見えた。
+  - 「期限が一番近いタスクの詳細を要約して」に対し、`list_tasks` から `get_task` の順に呼び、どちらも `isError` なしで返った。要約はタイトル、期限、コメント、関連タスクを正しく含んでいた。
+  - 標準入力を記録したところ、クライアントは現行版（`2026-07-28`）で `server/discover`、`tools/list`、`tools/call` を送っていた。旧方式（`initialize`）の流れは、実クライアントでは確かめていない（`tests/mcp.test.mts` でのみ確認）。
+- **他の利用者の関連:** 今の API では作れないため、SQLite に直接 `task_relations` の行を足し、利用者 A のタスクから利用者 B のタスクへの関連を作った。
+  - A として `get_task` を呼ぶと、`related` は A のタスクだけを返した。B のタスクを `get_task` で指定すると、`Task not found` になった。
+  - 応答のどこにも B のタスク名は含まれなかった。
+  - これは手作業の確認で、自動テストにはしていない。
