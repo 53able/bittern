@@ -43,6 +43,22 @@ npm start
 
 問いの下の「手がかり」に、その一件のコメント（新しい順に3件と総件数）、添付ファイル名、関連タスクを表示します。集中を抜けずに経緯を確かめるための表示専用の欄で、編集はタスク詳細で行います。添付は画像・動画ならその場でプレビューし、それ以外はファイル名を押して保存します。内容は集中画面を開いたときに読み込み、開いている間は自動で更新しません。URLに `?clues=off` を付けて開くと、手がかりの表示と読み込みを無効にできます。[手がかりの検証記録](specs/018-focus-clues/results.md)
 
+集中画面は、このブラウザに保存した問いと選択、サーバーの SQLite にあるタスクと手がかりの両方を読みます。別端末に引き継がれないのは、ブラウザ側の2つです。
+
+```mermaid
+flowchart TB
+  subgraph browser["このブラウザ（別端末に同期しない）"]
+    e2["問い"]
+    e3["集中の選択"]
+  end
+  subgraph db["サーバーの SQLite"]
+    e4["タスクと手がかり<br>（コメント・添付・関連）"]
+  end
+  e2 --> e1("集中画面")
+  e3 --> e1
+  e4 --> e1
+```
+
 別の一件を選ぶと、現在の一件と候補が表示されます。切り替えは確認後に確定します。同じブラウザ・同じアカウントの別タブは一覧のままです。すでに集中画面を開いている別タブは、切り替えを知らせて一覧へ戻ります。通常の完了、繰り返しの今回分の完了、削除、プロジェクトのアーカイブで選択を解除します。
 
 選択はこのブラウザのサイトデータに利用者ごとに保存します。タスク名や説明は含みません。ログアウトしても選択は残り、再ログイン後の一覧から再開できます。サイトデータの削除で選択は消えます。Web Locks とブラウザ保存領域が必要です。機能を無効にするには開発者ツールで `localStorage.setItem('bittern-focus','off')` を実行し、開いているタブを再読み込みします。`localStorage.removeItem('bittern-focus')` と再読み込みで戻せます。
@@ -58,6 +74,17 @@ npm start
 ### AI クライアントからの読み取り（MCP）
 
 MCP に対応した AI クライアントから、1人分のタスクを読み取れます。ツールは `list_tasks`（検索、プロジェクト、完了状態、期限の範囲で絞り込み、最大100件）と `get_task`（1件のコメント、ラベル、添付のファイル名と大きさ、関連タスク）の2つで、書き込みはできません。添付ファイルの中身、問い、集中の選択は返しません。
+
+MCP サーバーは SQLite を読み取り専用で読み、AI クライアントへ標準入出力で渡します。クライアントがクラウドのモデルを使う場合は、その事業者まで届きます。
+
+```mermaid
+flowchart LR
+  subgraph pc["手元の PC"]
+    e2[("SQLite")] -- 読み取り専用 --> e3("MCP サーバー")
+    e3 -- 標準入出力 --> e4["AI クライアント"]
+  end
+  e4 -. クラウドのモデルの場合 .-> e5["モデルの事業者"]
+```
 
 ビルド後（`npm start` または `npm run build`）、クライアントの MCP 設定に次のように登録します。パスと名前は自分の環境に合わせてください。Claude Code では `claude mcp add bittern -e BITTERN_USER=自分のユーザー名 -- node /path/to/bittern/dist/mcp/main.js` でも登録できます。
 
@@ -159,6 +186,15 @@ main への変更は PR で行い、squash merge で取り込みます。PR タ�
 | `docs` `test` `chore` `ci` `refactor` | 文書・テスト・CI・内部整理だけの変更 | リリースしない |
 
 merge には `pr-title`（上の規約）、`typecheck`、`test` の成功が必要です。手元では `npm run check` と `node scripts/check-pr-title.mts "<タイトル>"` で同じ検査ができます。
+
+merge は2段階です。作業PRの merge ではリリースPRが更新されるだけで、版が公開されるのはリリースPRを merge したときです。
+
+```mermaid
+flowchart LR
+  e1["作業PR"] -- squash merge --> e2("main")
+  e2 -- "feat / fix のとき<br>作成・更新" --> e3["リリースPR"]
+  e3 -- merge --> e4["版の公開<br>tag・Release・CHANGELOG・version"]
+```
 
 `feat` か `fix` を merge すると、リリースPR（`chore(main): release X.Y.Z`）が作成または更新されます。リリースPRを merge すると、tag `vX.Y.Z`、GitHub Release、CHANGELOG.md、`package.json` の `version` が揃います。版を指定して取得するには次を実行します。
 
