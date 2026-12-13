@@ -34,7 +34,7 @@ const shipped = async () => [
 // evidence or documentation. Recording projects, harness snapshots and other
 // local workflow output belong in .gitignore, not in this list.
 const knownTopLevel = new Set([
-  '.gitignore', 'AGENTS.md', 'LICENSE', 'NOTICE.md', 'README.md', 'package.json', 'package-lock.json',
+  '.gitignore', 'AGENTS.md', 'CLAUDE.md', 'LICENSE', 'NOTICE.md', 'README.md', 'package.json', 'package-lock.json',
   'server.mjs', 'schedule.mjs', 'tsconfig.json', 'tsconfig.server.json', 'tsconfig.web.json',
   'assets', 'docs', 'public', 'scripts', 'specs', 'src', 'tests',
 ])

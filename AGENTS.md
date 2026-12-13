@@ -2,6 +2,12 @@
 
 Bittern は Vikunja のクリーンルーム実装です。リポジトリ全体で毎回守る制約だけを書きます。用語は [docs/glossary.md](docs/glossary.md)、レビュー観点は [docs/review-items.md](docs/review-items.md) を参照してください。
 
+## Commands
+
+- 検証の入口: `npm run check`（ビルド、型検査、`npm test`。来歴の検査 `tests/provenance.test.mjs` を含む）
+- 1ファイルだけ試す: `npm run build && node --test tests/<名前>.test.mjs`（テストは `dist/` を読むので先にビルドする）
+- ブラウザの試験: `npm run test:browser`（`agent-browser` コマンドが必要。`npm run check` には含まない）
+
 ## Never
 
 - 上流（Vikunja）のソースコードを読まない。読んだ人やセッションは Bittern の実装を書かない。理由: クリーンルームの前提が崩れ、AGPL-3.0 の派生物とみなされる恐れがある。代わりに、公開ドキュメントか比較用環境の HTTP 応答で確認する。
@@ -12,9 +18,23 @@ Bittern は Vikunja のクリーンルーム実装です。リポジトリ全体
 ## Ask first
 
 - 依存パッケージの追加。ライセンスが `tests/provenance.test.mjs` の許可リスト外なら追加しない。
-- 新しいトップレベルのファイルやディレクトリの追加。録画素材や作業記録のスナップショットのようなローカルの作業用ファイルは `.gitignore` に入れる。
+- 新しいトップレベルのファイルやディレクトリの追加。承認後に `tests/provenance.test.mjs` の `knownTopLevel` に足す。録画素材や作業記録のスナップショットのようなローカルの作業用ファイルは、代わりに `.gitignore` に入れる。
+- 比較データ（`docs/*.json`）の再取得（`--record`）。理由: 差分が README の互換範囲の主張を変える。
+- SQLite のテーブル・列の変更。理由: 既存の `.data/db.sqlite` を読めなくなる恐れがある。
+- CI・リリースの設定とブランチ保護の変更。理由: 必須チェックを外すと、この文書の制約を機械で守れなくなる。
 
 ## Always
 
-- 変更後に `npm run typecheck` と `npm test` を実行する。来歴の検査（`tests/provenance.test.mjs`）も含まれる。
+- 変更後とコミット前に `npm run check` を実行する。
 - NOTICE.md や README に法的な主張を書くときは、リポジトリで確認できる事実か、作成者の自己申告かを区別する。
+
+## Owners
+
+- Spec approver: 53able
+- High-risk reviewer（認証、SQLite スキーマ、CI・リリース設定、来歴と法的な表記）: 53able
+- MCP list owner: 53able
+- Escalation（停止時の問い合わせ先）: GitHub Issue（https://github.com/53able/bittern/issues）
+
+## When uncertain
+
+推測で進めない。同等に見える2案がある、spec と既存の挙動が矛盾する、取り消しにくい操作の前、のいずれかでは停止して Owners に質問する。
