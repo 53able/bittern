@@ -1,0 +1,54 @@
+.task-schedule {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--sage);
+}
+
+.task-schedule h3 {
+  margin: 0;
+  font-size: 0.96rem;
+}
+
+.task-schedule .pair > label,
+.task-schedule .schedule-reminder-heading > label {
+  min-width: 0;
+}
+
+.schedule-reminders,
+.schedule-reminder,
+[data-reminder-relative] {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.schedule-reminders:empty {
+  display: none;
+}
+
+.schedule-reminder {
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.schedule-reminder-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.schedule-reminder-heading > label {
+  flex: 1 1 10rem;
+}
+
+.schedule-reminder-heading button,
+#schedule-add-reminder {
+  justify-self: start;
+  font-size: 0.82rem;
+}

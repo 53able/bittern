@@ -1,0 +1,86 @@
+{
+  "components": [
+    {
+      "name": "attachments.mjs",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "comments.mjs",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "labels.mjs",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "notifications.mjs",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "schedule.mjs",
+      "layer": "domain-policy"
+    },
+    {
+      "name": "server.mjs",
+      "layer": "framework-driver"
+    },
+    {
+      "name": "views.mjs",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "public/app.js",
+      "layer": "framework-driver"
+    },
+    {
+      "name": "public/details.js",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "public/files.js",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "public/schedule.js",
+      "layer": "interface-adapter"
+    }
+  ],
+  "dependencies": [
+    {
+      "from": "server.mjs",
+      "to": "notifications.mjs"
+    },
+    {
+      "from": "server.mjs",
+      "to": "schedule.mjs"
+    },
+    {
+      "from": "server.mjs",
+      "to": "views.mjs"
+    },
+    {
+      "from": "server.mjs",
+      "to": "labels.mjs"
+    },
+    {
+      "from": "server.mjs",
+      "to": "comments.mjs"
+    },
+    {
+      "from": "server.mjs",
+      "to": "attachments.mjs"
+    },
+    {
+      "from": "public/app.js",
+      "to": "public/schedule.js"
+    },
+    {
+      "from": "public/app.js",
+      "to": "public/details.js"
+    },
+    {
+      "from": "public/app.js",
+      "to": "public/files.js"
+    }
+  ]
+}

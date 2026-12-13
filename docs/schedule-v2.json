@@ -1,0 +1,509 @@
+[
+  {
+    "case": "create project",
+    "status": 201
+  },
+  {
+    "case": "fixed interval: create",
+    "status": 201,
+    "task": {
+      "sameTask": true,
+      "title": "fixed interval",
+      "description": "Keep existing details",
+      "priority": 3,
+      "done": false,
+      "completionRecorded": false,
+      "repeatMode": 0,
+      "repeatAfter": 86400,
+      "due": "2090-01-31T12:00:00.000Z",
+      "start": "2090-01-30T12:00:00.000Z",
+      "end": "2090-02-02T12:00:00.000Z",
+      "reminders": [
+        {
+          "time": "2090-01-30T12:00:00.000Z",
+          "offset": 0,
+          "anchor": ""
+        },
+        {
+          "time": "2090-01-31T11:30:00.000Z",
+          "offset": -1800,
+          "anchor": "due_date"
+        }
+      ]
+    }
+  },
+  {
+    "case": "fixed interval: edit title",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "fixed interval revised",
+      "description": "Keep existing details",
+      "priority": 3,
+      "done": false,
+      "completionRecorded": false,
+      "repeatMode": 0,
+      "repeatAfter": 86400,
+      "due": "2090-01-31T12:00:00.000Z",
+      "start": "2090-01-30T12:00:00.000Z",
+      "end": "2090-02-02T12:00:00.000Z",
+      "reminders": [
+        {
+          "time": "2090-01-30T12:00:00.000Z",
+          "offset": 0,
+          "anchor": ""
+        },
+        {
+          "time": "2090-01-31T11:30:00.000Z",
+          "offset": -1800,
+          "anchor": "due_date"
+        }
+      ]
+    }
+  },
+  {
+    "case": "fixed interval: complete",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "fixed interval revised",
+      "description": "Keep existing details",
+      "priority": 3,
+      "done": false,
+      "completionRecorded": true,
+      "repeatMode": 0,
+      "repeatAfter": 86400,
+      "due": "2090-02-01T12:00:00.000Z",
+      "start": "2090-01-31T12:00:00.000Z",
+      "end": "2090-02-03T12:00:00.000Z",
+      "reminders": [
+        {
+          "time": "2090-01-31T12:00:00.000Z",
+          "offset": 0,
+          "anchor": ""
+        },
+        {
+          "time": "2090-02-01T11:30:00.000Z",
+          "offset": -1800,
+          "anchor": "due_date"
+        }
+      ]
+    }
+  },
+  {
+    "case": "fixed interval: reread",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "fixed interval revised",
+      "description": "Keep existing details",
+      "priority": 3,
+      "done": false,
+      "completionRecorded": true,
+      "repeatMode": 0,
+      "repeatAfter": 86400,
+      "due": "2090-02-01T12:00:00.000Z",
+      "start": "2090-01-31T12:00:00.000Z",
+      "end": "2090-02-03T12:00:00.000Z",
+      "reminders": [
+        {
+          "time": "2090-01-31T12:00:00.000Z",
+          "offset": 0,
+          "anchor": ""
+        },
+        {
+          "time": "2090-02-01T11:30:00.000Z",
+          "offset": -1800,
+          "anchor": "due_date"
+        }
+      ]
+    }
+  },
+  {
+    "case": "monthly: create",
+    "status": 201,
+    "task": {
+      "sameTask": true,
+      "title": "monthly",
+      "description": "Keep existing details",
+      "priority": 3,
+      "done": false,
+      "completionRecorded": false,
+      "repeatMode": 1,
+      "repeatAfter": 0,
+      "due": "2090-01-31T12:00:00.000Z",
+      "start": "2090-01-30T12:00:00.000Z",
+      "end": "2090-02-02T12:00:00.000Z",
+      "reminders": [
+        {
+          "time": "2090-01-30T12:00:00.000Z",
+          "offset": 0,
+          "anchor": ""
+        },
+        {
+          "time": "2090-01-31T11:30:00.000Z",
+          "offset": -1800,
+          "anchor": "due_date"
+        }
+      ]
+    }
+  },
+  {
+    "case": "monthly: edit title",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "monthly revised",
+      "description": "Keep existing details",
+      "priority": 3,
+      "done": false,
+      "completionRecorded": false,
+      "repeatMode": 1,
+      "repeatAfter": 0,
+      "due": "2090-01-31T12:00:00.000Z",
+      "start": "2090-01-30T12:00:00.000Z",
+      "end": "2090-02-02T12:00:00.000Z",
+      "reminders": [
+        {
+          "time": "2090-01-30T12:00:00.000Z",
+          "offset": 0,
+          "anchor": ""
+        },
+        {
+          "time": "2090-01-31T11:30:00.000Z",
+          "offset": -1800,
+          "anchor": "due_date"
+        }
+      ]
+    }
+  },
+  {
+    "case": "monthly: complete",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "monthly revised",
+      "description": "Keep existing details",
+      "priority": 3,
+      "done": false,
+      "completionRecorded": true,
+      "repeatMode": 1,
+      "repeatAfter": 0,
+      "due": "2090-02-28T12:00:00.000Z",
+      "start": "2090-02-28T12:00:00.000Z",
+      "end": "2090-03-03T12:00:00.000Z",
+      "reminders": [
+        {
+          "time": "2090-02-28T11:30:00.000Z",
+          "offset": -1800,
+          "anchor": "due_date"
+        },
+        {
+          "time": "2090-02-28T12:00:00.000Z",
+          "offset": 0,
+          "anchor": ""
+        }
+      ]
+    }
+  },
+  {
+    "case": "monthly: reread",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "monthly revised",
+      "description": "Keep existing details",
+      "priority": 3,
+      "done": false,
+      "completionRecorded": true,
+      "repeatMode": 1,
+      "repeatAfter": 0,
+      "due": "2090-02-28T12:00:00.000Z",
+      "start": "2090-02-28T12:00:00.000Z",
+      "end": "2090-03-03T12:00:00.000Z",
+      "reminders": [
+        {
+          "time": "2090-02-28T11:30:00.000Z",
+          "offset": -1800,
+          "anchor": "due_date"
+        },
+        {
+          "time": "2090-02-28T12:00:00.000Z",
+          "offset": 0,
+          "anchor": ""
+        }
+      ]
+    }
+  },
+  {
+    "case": "after completion: create",
+    "status": 201,
+    "task": {
+      "sameTask": true,
+      "title": "after completion",
+      "description": "Keep existing details",
+      "priority": 3,
+      "done": false,
+      "completionRecorded": false,
+      "repeatMode": 2,
+      "repeatAfter": 86400,
+      "due": "2090-01-31T12:00:00.000Z",
+      "start": "2090-01-30T12:00:00.000Z",
+      "end": "2090-02-02T12:00:00.000Z",
+      "reminders": [
+        {
+          "time": "2090-01-30T12:00:00.000Z",
+          "offset": 0,
+          "anchor": ""
+        }
+      ]
+    }
+  },
+  {
+    "case": "after completion: edit title",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "after completion revised",
+      "description": "Keep existing details",
+      "priority": 3,
+      "done": false,
+      "completionRecorded": false,
+      "repeatMode": 2,
+      "repeatAfter": 86400,
+      "due": "2090-01-31T12:00:00.000Z",
+      "start": "2090-01-30T12:00:00.000Z",
+      "end": "2090-02-02T12:00:00.000Z",
+      "reminders": [
+        {
+          "time": "2090-01-30T12:00:00.000Z",
+          "offset": 0,
+          "anchor": ""
+        }
+      ]
+    }
+  },
+  {
+    "case": "after completion: complete",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "after completion revised",
+      "description": "Keep existing details",
+      "priority": 3,
+      "done": false,
+      "completionRecorded": true,
+      "repeatMode": 2,
+      "repeatAfter": 86400,
+      "due": 86400,
+      "start": 0,
+      "end": 259200,
+      "reminders": [
+        {
+          "time": 86400,
+          "offset": 0,
+          "anchor": ""
+        }
+      ]
+    }
+  },
+  {
+    "case": "after completion: reread",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "after completion revised",
+      "description": "Keep existing details",
+      "priority": 3,
+      "done": false,
+      "completionRecorded": true,
+      "repeatMode": 2,
+      "repeatAfter": 86400,
+      "due": 86400,
+      "start": 0,
+      "end": 259200,
+      "reminders": [
+        {
+          "time": 86400,
+          "offset": 0,
+          "anchor": ""
+        }
+      ]
+    }
+  },
+  {
+    "case": "relative reminder: create",
+    "status": 201,
+    "task": {
+      "sameTask": true,
+      "title": "Move the deadline",
+      "description": "",
+      "priority": 0,
+      "done": false,
+      "completionRecorded": false,
+      "repeatMode": 0,
+      "repeatAfter": 0,
+      "due": "2090-01-31T12:00:00.000Z",
+      "start": null,
+      "end": null,
+      "reminders": [
+        {
+          "time": "2090-01-30T12:00:00.000Z",
+          "offset": 0,
+          "anchor": ""
+        },
+        {
+          "time": "2090-01-31T11:30:00.000Z",
+          "offset": -1800,
+          "anchor": "due_date"
+        }
+      ]
+    }
+  },
+  {
+    "case": "relative reminder: change deadline",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "Move the deadline",
+      "description": "",
+      "priority": 0,
+      "done": false,
+      "completionRecorded": false,
+      "repeatMode": 0,
+      "repeatAfter": 0,
+      "due": "2090-02-04T10:00:00.000Z",
+      "start": null,
+      "end": null,
+      "reminders": [
+        {
+          "time": "2090-01-30T12:00:00.000Z",
+          "offset": 0,
+          "anchor": ""
+        },
+        {
+          "time": "2090-02-04T09:30:00.000Z",
+          "offset": -1800,
+          "anchor": "due_date"
+        }
+      ]
+    }
+  },
+  {
+    "case": "relative reminder: clear all",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "Move the deadline",
+      "description": "",
+      "priority": 0,
+      "done": false,
+      "completionRecorded": false,
+      "repeatMode": 0,
+      "repeatAfter": 0,
+      "due": "2090-02-04T10:00:00.000Z",
+      "start": null,
+      "end": null,
+      "reminders": []
+    }
+  },
+  {
+    "case": "relative reminder: reread",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "Move the deadline",
+      "description": "",
+      "priority": 0,
+      "done": false,
+      "completionRecorded": false,
+      "repeatMode": 0,
+      "repeatAfter": 0,
+      "due": "2090-02-04T10:00:00.000Z",
+      "start": null,
+      "end": null,
+      "reminders": []
+    }
+  },
+  {
+    "case": "negative interval",
+    "status": 422
+  },
+  {
+    "case": "unknown reminder anchor",
+    "status": 400
+  },
+  {
+    "case": "board: list columns",
+    "status": 200
+  },
+  {
+    "case": "board: create repeating task",
+    "status": 201,
+    "task": {
+      "sameTask": true,
+      "title": "Weekly check",
+      "description": "",
+      "priority": 0,
+      "done": false,
+      "completionRecorded": false,
+      "repeatMode": 0,
+      "repeatAfter": 604800,
+      "due": "2090-01-31T12:00:00.000Z",
+      "start": null,
+      "end": null,
+      "reminders": []
+    }
+  },
+  {
+    "case": "board: move to done",
+    "status": 200,
+    "task": {
+      "returnedToDefault": true,
+      "requestedColumn": "Done",
+      "task": {
+        "sameTask": true,
+        "title": "Weekly check",
+        "description": "",
+        "priority": 0,
+        "done": false,
+        "completionRecorded": false,
+        "repeatMode": 0,
+        "repeatAfter": 604800,
+        "due": "2090-02-07T12:00:00.000Z",
+        "start": null,
+        "end": null,
+        "reminders": []
+      }
+    }
+  },
+  {
+    "case": "board: reread membership",
+    "status": 200,
+    "task": [
+      "To-Do"
+    ]
+  },
+  {
+    "case": "board: reread task",
+    "status": 200,
+    "task": {
+      "sameTask": true,
+      "title": "Weekly check",
+      "description": "",
+      "priority": 0,
+      "done": false,
+      "completionRecorded": false,
+      "repeatMode": 0,
+      "repeatAfter": 604800,
+      "due": "2090-02-07T12:00:00.000Z",
+      "start": null,
+      "end": null,
+      "reminders": []
+    }
+  },
+  {
+    "case": "delete project",
+    "status": 204
+  }
+]

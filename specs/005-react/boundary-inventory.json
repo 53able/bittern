@@ -1,0 +1,514 @@
+{
+  "components": [
+    {
+      "name": "src/boards/filter.ts",
+      "layer": "domain-policy"
+    },
+    {
+      "name": "src/boards/placement.ts",
+      "layer": "domain-policy"
+    },
+    {
+      "name": "src/boards/views.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/details/attachments.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/details/comments.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/details/labels.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/details/notifications.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/details/relations.ts",
+      "layer": "domain-policy"
+    },
+    {
+      "name": "src/server/accounts.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/server/app.ts",
+      "layer": "framework-driver"
+    },
+    {
+      "name": "src/server/assets.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/server/context.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/server/database.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/server/http.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/server/middleware.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/server/projects.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/server/task-input.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/server/task-store.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/server/tasks.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/tasks/model.ts",
+      "layer": "domain-policy"
+    },
+    {
+      "name": "src/tasks/schedule.ts",
+      "layer": "domain-policy"
+    },
+    {
+      "name": "src/tasks/update.ts",
+      "layer": "application-policy"
+    },
+    {
+      "name": "src/web/api.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/web/app.ts",
+      "layer": "framework-driver"
+    },
+    {
+      "name": "src/web/browser-sync.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/web/details.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/web/dom.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/web/editor.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/web/files.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/web/focus-store.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/web/focus-view.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/web/focus.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/web/models.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/web/schedule.ts",
+      "layer": "interface-adapter"
+    },
+    {
+      "name": "src/web/tab-sync.ts",
+      "layer": "application-policy"
+    },
+    {
+      "name": "src/web/task-list.ts",
+      "layer": "interface-adapter"
+    }
+  ],
+  "dependencies": [
+    {
+      "from": "src/boards/views.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/boards/views.ts",
+      "to": "src/server/http.ts"
+    },
+    {
+      "from": "src/boards/views.ts",
+      "to": "src/boards/filter.ts"
+    },
+    {
+      "from": "src/boards/views.ts",
+      "to": "src/boards/placement.ts"
+    },
+    {
+      "from": "src/details/attachments.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/details/attachments.ts",
+      "to": "src/server/http.ts"
+    },
+    {
+      "from": "src/details/comments.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/details/comments.ts",
+      "to": "src/server/http.ts"
+    },
+    {
+      "from": "src/details/comments.ts",
+      "to": "src/details/relations.ts"
+    },
+    {
+      "from": "src/details/labels.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/details/labels.ts",
+      "to": "src/server/http.ts"
+    },
+    {
+      "from": "src/details/notifications.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/details/notifications.ts",
+      "to": "src/server/http.ts"
+    },
+    {
+      "from": "src/server/accounts.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/server/accounts.ts",
+      "to": "src/server/http.ts"
+    },
+    {
+      "from": "src/server/accounts.ts",
+      "to": "src/server/projects.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/boards/views.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/details/attachments.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/details/comments.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/details/labels.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/details/notifications.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/server/accounts.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/server/assets.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/server/database.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/server/http.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/server/middleware.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/server/projects.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/server/task-input.ts"
+    },
+    {
+      "from": "src/server/app.ts",
+      "to": "src/server/tasks.ts"
+    },
+    {
+      "from": "src/server/assets.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/server/context.ts",
+      "to": "src/tasks/model.ts"
+    },
+    {
+      "from": "src/server/database.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/server/database.ts",
+      "to": "src/server/http.ts"
+    },
+    {
+      "from": "src/server/http.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/server/middleware.ts",
+      "to": "src/tasks/schedule.ts"
+    },
+    {
+      "from": "src/server/middleware.ts",
+      "to": "src/tasks/update.ts"
+    },
+    {
+      "from": "src/server/middleware.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/server/middleware.ts",
+      "to": "src/server/http.ts"
+    },
+    {
+      "from": "src/server/projects.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/server/projects.ts",
+      "to": "src/server/database.ts"
+    },
+    {
+      "from": "src/server/projects.ts",
+      "to": "src/server/http.ts"
+    },
+    {
+      "from": "src/server/task-input.ts",
+      "to": "src/tasks/update.ts"
+    },
+    {
+      "from": "src/server/task-input.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/server/task-input.ts",
+      "to": "src/server/http.ts"
+    },
+    {
+      "from": "src/server/task-store.ts",
+      "to": "src/tasks/update.ts"
+    },
+    {
+      "from": "src/server/task-store.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/server/tasks.ts",
+      "to": "src/boards/filter.ts"
+    },
+    {
+      "from": "src/server/tasks.ts",
+      "to": "src/boards/views.ts"
+    },
+    {
+      "from": "src/server/tasks.ts",
+      "to": "src/tasks/update.ts"
+    },
+    {
+      "from": "src/server/tasks.ts",
+      "to": "src/server/context.ts"
+    },
+    {
+      "from": "src/server/tasks.ts",
+      "to": "src/server/http.ts"
+    },
+    {
+      "from": "src/server/tasks.ts",
+      "to": "src/server/task-input.ts"
+    },
+    {
+      "from": "src/server/tasks.ts",
+      "to": "src/server/task-store.ts"
+    },
+    {
+      "from": "src/tasks/schedule.ts",
+      "to": "src/tasks/model.ts"
+    },
+    {
+      "from": "src/tasks/update.ts",
+      "to": "src/tasks/model.ts"
+    },
+    {
+      "from": "src/tasks/update.ts",
+      "to": "src/tasks/schedule.ts"
+    },
+    {
+      "from": "src/web/api.ts",
+      "to": "src/web/models.ts"
+    },
+    {
+      "from": "src/web/app.ts",
+      "to": "src/web/api.ts"
+    },
+    {
+      "from": "src/web/app.ts",
+      "to": "src/web/browser-sync.ts"
+    },
+    {
+      "from": "src/web/app.ts",
+      "to": "src/web/dom.ts"
+    },
+    {
+      "from": "src/web/app.ts",
+      "to": "src/web/editor.ts"
+    },
+    {
+      "from": "src/web/app.ts",
+      "to": "src/web/focus.ts"
+    },
+    {
+      "from": "src/web/app.ts",
+      "to": "src/web/models.ts"
+    },
+    {
+      "from": "src/web/app.ts",
+      "to": "src/web/task-list.ts"
+    },
+    {
+      "from": "src/web/browser-sync.ts",
+      "to": "src/web/tab-sync.ts"
+    },
+    {
+      "from": "src/web/details.ts",
+      "to": "src/web/api.ts"
+    },
+    {
+      "from": "src/web/details.ts",
+      "to": "src/web/dom.ts"
+    },
+    {
+      "from": "src/web/details.ts",
+      "to": "src/web/models.ts"
+    },
+    {
+      "from": "src/web/editor.ts",
+      "to": "src/web/api.ts"
+    },
+    {
+      "from": "src/web/editor.ts",
+      "to": "src/web/details.ts"
+    },
+    {
+      "from": "src/web/editor.ts",
+      "to": "src/web/dom.ts"
+    },
+    {
+      "from": "src/web/editor.ts",
+      "to": "src/web/files.ts"
+    },
+    {
+      "from": "src/web/editor.ts",
+      "to": "src/web/models.ts"
+    },
+    {
+      "from": "src/web/editor.ts",
+      "to": "src/web/schedule.ts"
+    },
+    {
+      "from": "src/web/editor.ts",
+      "to": "src/web/task-list.ts"
+    },
+    {
+      "from": "src/web/files.ts",
+      "to": "src/web/api.ts"
+    },
+    {
+      "from": "src/web/files.ts",
+      "to": "src/web/dom.ts"
+    },
+    {
+      "from": "src/web/files.ts",
+      "to": "src/web/models.ts"
+    },
+    {
+      "from": "src/web/focus-view.ts",
+      "to": "src/web/dom.ts"
+    },
+    {
+      "from": "src/web/focus-view.ts",
+      "to": "src/web/models.ts"
+    },
+    {
+      "from": "src/web/focus-view.ts",
+      "to": "src/web/task-list.ts"
+    },
+    {
+      "from": "src/web/focus.ts",
+      "to": "src/web/dom.ts"
+    },
+    {
+      "from": "src/web/focus.ts",
+      "to": "src/web/focus-store.ts"
+    },
+    {
+      "from": "src/web/focus.ts",
+      "to": "src/web/focus-view.ts"
+    },
+    {
+      "from": "src/web/focus.ts",
+      "to": "src/web/models.ts"
+    },
+    {
+      "from": "src/web/focus.ts",
+      "to": "src/web/tab-sync.ts"
+    },
+    {
+      "from": "src/web/schedule.ts",
+      "to": "src/web/dom.ts"
+    },
+    {
+      "from": "src/web/schedule.ts",
+      "to": "src/web/models.ts"
+    },
+    {
+      "from": "src/web/task-list.ts",
+      "to": "src/web/dom.ts"
+    },
+    {
+      "from": "src/web/task-list.ts",
+      "to": "src/web/models.ts"
+    }
+  ]
+}
