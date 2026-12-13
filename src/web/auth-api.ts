@@ -40,9 +40,15 @@ function translated(error: unknown): Error {
  */
 const sessionTokens = new Map<string, string>()
 
+/** Thrown when the user signed out or in again while a request was in flight. */
+const changedSession = () => Error('ログイン状態が変わりました')
+
 async function request(path: string, body: unknown, token?: string | null) {
   try { return await authRequest(path, body, token) }
   catch (error) {
+    // An answer about a session the page no longer uses says nothing about the current
+    // one: a late 401 must not sign out an account signed in since.
+    if (token && session.token() !== token) throw changedSession()
     // Only better-auth's "no session" answer means the token is gone. Other 401s, such as
     // INVALID_CODE for a mistyped enrolment code, keep the user signed in.
     if (token && error instanceof AuthRequestError && error.status === 401 && error.code === 'UNAUTHORIZED') {
@@ -75,17 +81,27 @@ export async function verifySecondFactor(code: string, backup: boolean) {
   start((await request(backup ? '/two-factor/verify-backup-code' : '/two-factor/verify-totp', {code})).token)
 }
 
+/**
+ * Ends the session on the page first, then on the server. Ending it first means a settings
+ * answer still in flight, whenever it arrives, sees the change and signs out the token it
+ * carries instead of storing it (settingsRequest).
+ */
 export async function signOut() {
+  const token = session.token()
   sessionTokens.clear()
-  await request('/sign-out', {}, session.token())
+  session.end()
+  if (!token) return
+  try { await authRequest('/sign-out', {}, token) }
+  catch (error) {
+    // Already gone on the server, for example replaced by a password change.
+    if (error instanceof AuthRequestError && error.status === 401) return
+    throw translated(error)
+  }
 }
 
 // Account settings. They use the current Bearer token. Changing the password with
 // revokeOtherSessions, and turning two-factor on or off, replace this session too:
 // the old token stops working, so the new one from set-auth-token takes its place.
-
-/** Thrown when the user signed out or in again while a settings request was in flight. */
-const changedSession = () => Error('ログイン状態が変わりました')
 
 /**
  * Sends one settings request with the current token. If the signed-in session changed
