@@ -37,6 +37,8 @@ const knownTopLevel = new Set([
   '.gitignore', 'AGENTS.md', 'CLAUDE.md', 'LICENSE', 'NOTICE.md', 'README.md', 'package.json', 'package-lock.json',
   'server.mjs', 'schedule.mjs', 'tsconfig.json', 'tsconfig.server.json', 'tsconfig.web.json',
   'assets', 'docs', 'public', 'scripts', 'specs', 'src', 'tests',
+  // Release automation (specs/017-release-automation). CHANGELOG.md is written by release-please.
+  '.github', 'release-please-config.json', '.release-please-manifest.json', 'CHANGELOG.md',
 ])
 
 test('every committable top-level entry has a reviewed role', () => {

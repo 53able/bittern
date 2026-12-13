@@ -117,4 +117,27 @@ node tests/schedule-parity.mjs --record
 docker stop bittern-schedule
 ```
 
+### コントリビュート
+
+main への変更は PR で行い、squash merge で取り込みます。PR タイトルが main のコミットタイトルになり、版番号と release notes はこのタイトルから自動で決まります。タイトルは `<type>[(scope)][!]: <要約>` の形で、要約は日本語で書きます（例：`feat(focus): 集中モードに問いを追加する`）。stacked PR の識別子はタイトルに入れず、scope か本文に書きます。
+
+| type | 使う場面 | 版 |
+| --- | --- | --- |
+| `feat` | 機能の追加、挙動の変更 | minor |
+| `fix` | 不具合の修正、revert | patch |
+| `feat!` / `fix!`、または本文に `BREAKING CHANGE:` | `/api/v2` の契約変更、既存データ（`.data/`）を読めなくなる変更、起動方法・設定の変更 | 0.x の間は minor、1.0.0 以降は major |
+| `docs` `test` `chore` `ci` `refactor` | 文書・テスト・CI・内部整理だけの変更 | リリースしない |
+
+merge には `pr-title`（上の規約）、`typecheck`、`test` の成功が必要です。手元では `npm run check` と `node scripts/check-pr-title.mjs "<タイトル>"` で同じ検査ができます。
+
+`feat` か `fix` を merge すると、リリースPR（`chore(main): release X.Y.Z`）が作成または更新されます。リリースPRを merge すると、tag `vX.Y.Z`、GitHub Release、CHANGELOG.md、`package.json` の `version` が揃います。版を指定して取得するには次を実行します。
+
+```sh
+git clone --branch vX.Y.Z https://github.com/53able/bittern
+```
+
+誤った内容をリリースした場合は、原因の PR を revert する `fix:` の PR とリリースPRを merge して、次の patch 版を出します。既存の tag と Release は削除せず、誤った版の Release 本文の先頭に修正版へのリンクを追記します。
+
+リリース自動化を止めるときは `gh workflow disable release-please.yml --repo 53able/bittern`、再開するときは `gh workflow enable release-please.yml --repo 53able/bittern` を実行します。止めている間も main への merge と必須チェックは動きます。設定手順は [docs/release-setup.md](docs/release-setup.md) にあります。
+
 実装の様子を記録した動画と、その収録・編集用のファイル（out/、scenarios/、docs/撮影計画.md）は Git 管理外です。
