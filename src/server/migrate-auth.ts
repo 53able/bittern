@@ -1,4 +1,5 @@
-import type { DatabaseSync } from 'node:sqlite'
+import { closeSync, openSync, rmSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 
 // Version 1 moves authentication to better-auth (specs/018-better-auth).
 // better-auth's user model is mapped onto the existing users table so that users.id,
@@ -53,14 +54,35 @@ const MIGRATION = `
 const migrated = (db: DatabaseSync) =>
   (db.prepare('PRAGMA user_version').get() as {user_version: number}).user_version >= AUTH_SCHEMA_VERSION
 
+/**
+ * Writes a pre-migration copy next to `file` and returns its path, or undefined when the
+ * database turned out to be migrated already (another process got there first).
+ * The copy holds every password hash, so it is readable by the owner only.
+ */
+export function backUpBeforeMigration(db: DatabaseSync, file: string) {
+  // The process id keeps two processes starting in the same millisecond apart.
+  const backup = `${file}.pre-018-${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}`
+  // VACUUM INTO writes into an existing empty file and keeps its mode, so the file is
+  // created first as 0600 instead of inheriting the umask (often 0644).
+  closeSync(openSync(backup, 'wx', 0o600))
+  try {
+    db.prepare('VACUUM INTO ?').run(backup)
+    const copy = new DatabaseSync(backup, {readOnly: true})
+    const already = migrated(copy)
+    copy.close()
+    if (!already) return backup
+  } catch (error) {
+    rmSync(backup, {force: true})
+    throw error
+  }
+  // Not a pre-migration copy: keeping it under the pre-018 name would mislead a rollback.
+  rmSync(backup, {force: true})
+  return undefined
+}
+
 export function migrateAuth(db: DatabaseSync, existingFile?: string) {
   if (migrated(db)) return
-  let backup: string | undefined
-  if (existingFile) {
-    // The process id keeps two processes starting in the same millisecond apart.
-    backup = `${existingFile}.pre-018-${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}`
-    db.prepare('VACUUM INTO ?').run(backup)
-  }
+  const backup = existingFile ? backUpBeforeMigration(db, existingFile) : undefined
   db.exec('BEGIN IMMEDIATE')
   try {
     // Another process may have migrated while this one waited for the write lock.

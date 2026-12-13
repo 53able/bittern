@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { openDatabase } from '#dist/server/database.js'
+import { backUpBeforeMigration } from '#dist/server/migrate-auth.js'
 
 // Why: databases created before specs/018-better-auth hold real accounts, projects and
 // tasks. Opening one must back it up, keep every existing id, move the password hashes
@@ -56,6 +57,8 @@ test('a legacy database is backed up, then migrated with every id and password h
     assert.equal(saved.length, 1, `expected one backup next to the database, found ${JSON.stringify(readdirSync(legacy.dir))}`)
     const backup = new DatabaseSync(join(legacy.dir, saved[0]), {readOnly: true})
     assert.equal(version(backup), 0, 'the backup must be the pre-migration file')
+    // It holds every password hash: owner-only even under a umask such as 022.
+    assert.equal(statSync(join(legacy.dir, saved[0])).mode & 0o777, 0o600)
     assert.deepEqual(backup.prepare('SELECT id, password_hash FROM users').all().map(row => ({...row})),
       [{id: 7, password_hash: LEGACY_HASH}])
     backup.close()
@@ -73,6 +76,21 @@ test('a legacy database is backed up, then migrated with every id and password h
       {p: 11, owner_id: 7, t: 13}, 'projects and tasks must keep their ids and owner')
     assert.equal((db.prepare('SELECT count(*) n FROM sessions').get() as Row).n, 1,
       'the legacy sessions table stays for rollback; its rows are no longer used')
+  } finally {
+    db.close()
+  }
+})
+
+test('a copy taken after another process migrated is not kept as a pre-migration backup', t => {
+  // The race: this process saw version 0, another one migrated, then this one copied.
+  const legacy = legacyDatabase()
+  t.after(legacy.cleanup)
+  openDatabase(legacy.path).close()
+  for (const name of backups(legacy.dir)) rmSync(join(legacy.dir, name))
+  const db = new DatabaseSync(legacy.path)
+  try {
+    assert.equal(backUpBeforeMigration(db, legacy.path), undefined)
+    assert.deepEqual(backups(legacy.dir), [], 'no file named pre-018 holds the migrated schema')
   } finally {
     db.close()
   }
@@ -165,5 +183,12 @@ test('two processes starting on the same legacy database at once both open it, a
     assert.equal(version(db), 1)
     assert.equal((db.prepare('SELECT count(*) AS n FROM account').get() as Row).n, 1, 'one credential row, not two')
     db.close()
+    const saved = backups(legacy.dir)
+    assert.ok(saved.length >= 1)
+    for (const name of saved) {
+      const copy = new DatabaseSync(join(legacy.dir, name), {readOnly: true})
+      assert.equal(version(copy), 0, `${name} must be a pre-migration copy`)
+      copy.close()
+    }
   }
 })
