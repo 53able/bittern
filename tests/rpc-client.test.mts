@@ -1,0 +1,79 @@
+import { test } from 'node:test'
+import type { TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { createApi, session } from '#dist/web/api.js'
+import { read, readFile } from '#dist/web/rpc.js'
+import { createHonoApp } from '#dist/server/app.js'
+
+
+function setup(t: TestContext, send: (url: string | URL | Request, init?: RequestInit) => Response | Promise<Response>) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis,'sessionStorage')
+  const storage = new Map<string, string>()
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{
+    setItem:(key: string,value: string)=>storage.set(key,value), getItem:(key: string)=>storage.get(key)??null, removeItem:(key: string)=>storage.delete(key),
+  }})
+  t.after(()=>{
+    if (previous) Object.defineProperty(globalThis,'sessionStorage',previous)
+    else Reflect.deleteProperty(globalThis,'sessionStorage')
+  })
+  t.mock.method(globalThis,'fetch',send)
+  const events: string[] = []
+  const api = createApi(()=>events.push('expired'),()=>events.push('write'))
+  return {api,events}
+}
+
+test('hc uses real v2 paths, unchanged 304 and bodyless deletes without duplicate notifications',async t=>{
+  const {app,close} = createHonoApp({dbPath:':memory:'})
+  t.after(close)
+  const {api,events} = setup(t,(url,init)=>app.request(url,init))
+  const credentials = {username:'rpc-user',password:'example-password'}
+  await api.client.register.$post({json:{...credentials,email:'rpc@example.org'}})
+  session.start((await read(api.client.login.$post({json:credentials}))).token)
+  assert.equal((await api.user()).username,credentials.username)
+  const [project] = await api.projects()
+  events.length = 0
+  const task = await api.createTask(project.id,{title:'Draft'})
+  assert.equal((await api.task(task.id)).title,'Draft')
+  assert.equal(await api.updateTask(task.id,{title:'Draft'}),undefined)
+  assert.equal((await api.updateTask(task.id,{priority:1}))?.priority,1)
+  assert.equal(await api.deleteTask(task.id),undefined)
+  await api.client.logout.$post()
+  assert.deepEqual(events,['write','write','write'])
+  await assert.rejects(api.user(),/Authentication required/)
+  assert.deepEqual(events,['write','write','write','expired'])
+})
+
+test('an obsolete 401 cannot sign out a new account, failed writes preserve detail and never announce',async t=>{
+  const tokens: (string | null)[] = []
+  const {api,events} = setup(t,(_url,init)=>{
+    tokens.push(new Headers(init?.headers).get('Authorization'))
+    if (tokens.length === 1) {
+      session.start('second')
+      return Response.json({message:'Expired'},{status:401})
+    }
+    return Response.json({detail:'Rejected'},{status:422})
+  })
+  session.start('first')
+  await assert.rejects(api.user(),/ログイン状態が変わりました/)
+  await assert.rejects(api.updateTask(4,{done:true}),/Rejected/)
+  assert.deepEqual(tokens,['Bearer first','Bearer second'])
+  assert.deepEqual(events,[])
+})
+
+test('account changes while reading JSON or a download invalidate the body',async t=>{
+  setup(t,()=>assert.fail('unexpected network request'))
+  for (const format of ['json','blob']) {
+    session.start('original')
+    const started = Promise.withResolvers<void>()
+    const json = Promise.withResolvers<unknown>()
+    const blob = Promise.withResolvers<Blob>()
+    const result = format==='json'
+      ? read(Promise.resolve({status:200,json:()=>{started.resolve();return json.promise}}))
+      : readFile(Promise.resolve({blob:()=>{started.resolve();return blob.promise}}))
+    await started.promise
+    session.start('new')
+    if (format==='json') json.resolve({id:1})
+    else blob.resolve(new Blob(['private']))
+    await assert.rejects(result,/ログイン状態が変わりました/)
+  }
+})

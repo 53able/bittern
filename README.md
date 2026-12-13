@@ -89,9 +89,9 @@ API は /api/v2 以下の register、login、logout、user、projects、projects
 
 ### 構成とビルド
 
-単一の Node.js アプリです。起動時にサーバーと画面を strict TypeScript でビルドします。`npm run typecheck` は検査のみ、`npm run build` は HTML・CSS を含めて dist に出力します。ビルド済みで実行時依存をインストールしていれば `node server.mjs` でも起動できます。ソース変更後は再ビルドして再起動してください。
+単一の Node.js アプリです。起動時にサーバーと画面を strict TypeScript でビルドします。`npm run typecheck` は検査のみ、`npm run build` は HTML・CSS を含めて dist に出力します。ビルド済みで実行時依存をインストールしていれば `node server.mts` でも起動できます。ソース変更後は再ビルドして再起動してください。
 
-- `src/server/app.ts` で Hono の機能別ルーターと SQLite を結びます。認証は middleware.ts、静的ファイルの許可リストは assets.ts にあります。`server.mjs` は起動と createApp の入口です。
+- `src/server/app.ts` で Hono の機能別ルーターと SQLite を結びます。認証は middleware.ts、静的ファイルの許可リストは assets.ts にあります。`server.mts` は起動と createApp の入口です。
 - `src/tasks` が更新と繰り返しの規則を、`src/boards` が列・配置・絞り込みを、`src/details` がコメント・ラベル・関連・添付・通知を扱います。
 - `src/web/app.tsx` から React を起動し、esbuild で配信用の `/app.js` にまとめます。通信と購読は workspace.ts、画面は機能別の TSX に分けています。再試行の規則は tab-sync.ts、ブラウザのイベント処理は browser-sync.ts にあります。
 - [移行の検証記録](specs/002-typescript/tasks.md) に確認範囲を記載しています。
@@ -110,7 +110,7 @@ ReactのAPI呼び出しは `src/web/rpc.ts` の `hc<ApiType>` を通ります。
 
 ### 検証
 
-- `npm run check` で型検査、`npm test`、`npm run test:browser` を順に実行します。変更後の確認はこのコマンドで行います。
+- `npm run check` で型検査と `npm test` を実行します。変更後の確認はこのコマンドで行います。画面に触れる変更では `npm run test:browser` も実行します。
 - `npm test` は一時 DB での統合テストと記録済み応答との比較を行います。HTTP ステータス、タイトル、優先度、所属先、完了状態、削除後の一覧を検証します。繰り返しでは UTC 日時または完了時点からの秒差を比較します。ID の値、作成日時、トークン、エラー本文や全レスポンスの一致は判定しません。
 - `npm run test:browser` は agent-browser が必要です。保存時の時刻・タグ・別セッションでの更新の保持と、保管済み Inbox の除外、52件を含むボードの操作、添付、コメント、ラベル、関連タスク、モバイル幅、タブ間の反映時間・競合・通信失敗・アカウント分離、集中モードの切り替えと失敗からの復帰、100件の表示での操作位置、アカウント登録とプロジェクトの作成・編集を検証します。
 - 比較データを再取得する場合のみ、以下の使い捨て環境を使います。2回の一致を確認してから docs/oracle.json を更新します。
@@ -121,7 +121,7 @@ docker run -d --rm --name bittern-oracle -p 127.0.0.1:34756:3456 \
   -e VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:34756/ \
   vikunja/vikunja@sha256:35d937baf3b5d5803bed6b9e11d007448b7b536df9e4346dc35551e1072636c3
 # /api/v1/info が v2.8.0 を返したら実行
-node tests/parity.mjs --record
+node tests/parity.mts --record
 docker stop bittern-oracle
 
 # 追加操作用の別環境
@@ -130,7 +130,7 @@ docker run -d --rm --name bittern-details -p 127.0.0.1:34757:3456 \
   -e VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:34757/ \
   vikunja/vikunja@sha256:35d937baf3b5d5803bed6b9e11d007448b7b536df9e4346dc35551e1072636c3
 # 起動後
-node tests/compat.mjs --record
+node tests/compat.mts --record
 docker stop bittern-details
 
 docker run -d --rm --name bittern-schedule -p 127.0.0.1:34758:3456 \
@@ -138,8 +138,31 @@ docker run -d --rm --name bittern-schedule -p 127.0.0.1:34758:3456 \
   -e VIKUNJA_SERVICE_PUBLICURL=http://127.0.0.1:34758/ \
   vikunja/vikunja@sha256:35d937baf3b5d5803bed6b9e11d007448b7b536df9e4346dc35551e1072636c3
 # 起動後
-node tests/schedule-parity.mjs --record
+node tests/schedule-parity.mts --record
 docker stop bittern-schedule
 ```
+
+### コントリビュート
+
+main への変更は PR で行い、squash merge で取り込みます。PR タイトルが main のコミットタイトルになり、版番号と release notes はこのタイトルから自動で決まります。タイトルは `<type>[(scope)][!]: <要約>` の形で、要約は日本語で書きます（例：`feat(focus): 集中モードに問いを追加する`）。stacked PR の識別子はタイトルに入れず、scope か本文に書きます。
+
+| type | 使う場面 | 版 |
+| --- | --- | --- |
+| `feat` | 機能の追加、挙動の変更 | minor |
+| `fix` | 不具合の修正、revert | patch |
+| `feat!` / `fix!`、または本文に `BREAKING CHANGE:` | `/api/v2` の契約変更、既存データ（`.data/`）を読めなくなる変更、起動方法・設定の変更 | 0.x の間は minor、1.0.0 以降は major |
+| `docs` `test` `chore` `ci` `refactor` | 文書・テスト・CI・内部整理だけの変更 | リリースしない |
+
+merge には `pr-title`（上の規約）、`typecheck`、`test` の成功が必要です。手元では `npm run check` と `node scripts/check-pr-title.mts "<タイトル>"` で同じ検査ができます。
+
+`feat` か `fix` を merge すると、リリースPR（`chore(main): release X.Y.Z`）が作成または更新されます。リリースPRを merge すると、tag `vX.Y.Z`、GitHub Release、CHANGELOG.md、`package.json` の `version` が揃います。版を指定して取得するには次を実行します。
+
+```sh
+git clone --branch vX.Y.Z https://github.com/53able/bittern
+```
+
+誤った内容をリリースした場合は、原因の PR を revert する `fix:` の PR とリリースPRを merge して、次の patch 版を出します。既存の tag と Release は削除せず、誤った版の Release 本文の先頭に修正版へのリンクを追記します。
+
+リリース自動化を止めるときは `gh workflow disable release-please.yml --repo 53able/bittern`、再開するときは `gh workflow enable release-please.yml --repo 53able/bittern` を実行します。止めている間も main への merge と必須チェックは動きます。設定手順は [docs/release-setup.md](docs/release-setup.md) にあります。
 
 実装の様子を記録した動画と、その収録・編集用のファイル（out/、scenarios/、docs/撮影計画.md）は Git 管理外です。

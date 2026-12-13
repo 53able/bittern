@@ -1,6 +1,6 @@
 // JSON-RPC 2.0 over stdio for MCP, answering both eras:
 // legacy (2025-11-25 and earlier: initialize handshake) and modern (2026-07-28: per-request _meta).
-// See specs/018-mcp-read/plan.md "T1 の確認結果" for the rules this follows.
+// See specs/019-mcp-read/plan.md "T1 の確認結果" for the rules this follows.
 
 export const modernVersions = ['2026-07-28'] as const
 export const legacyVersions = ['2025-11-25', '2025-06-18'] as const

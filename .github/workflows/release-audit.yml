@@ -1,0 +1,26 @@
+# 24時間の期限に備え、作成から20時間経っても GitHub Release が無い vX.Y.Z tag を検出する（specs/017-release-automation Observability）。
+# 失敗は GitHub の標準通知で届く。直し方は release-please workflow の再実行。
+name: release-audit
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Find vX.Y.Z tags without a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-audit.mts --repo "$GITHUB_REPOSITORY"
