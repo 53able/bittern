@@ -5,6 +5,7 @@
 export const modernVersions = ['2026-07-28'] as const
 export const legacyVersions = ['2025-11-25', '2025-06-18'] as const
 const versionKey = 'io.modelcontextprotocol/protocolVersion'
+const capabilitiesKey = 'io.modelcontextprotocol/clientCapabilities'
 
 export const errors = {
   parse: -32700,
@@ -81,6 +82,8 @@ export function createSession(server: Server) {
         throw new ProtocolError(errors.unsupportedVersion, 'Unsupported protocol version',
           { supported: [...modernVersions], requested })
       }
+      // A modern request missing a required _meta field is malformed (2026-07-28 basic).
+      if (!isObject(meta[capabilitiesKey])) throw new ProtocolError(errors.invalidParams, 'Missing ' + capabilitiesKey)
       if (method === 'server/discover') {
         return {
           resultType: 'complete',
@@ -99,8 +102,8 @@ export function createSession(server: Server) {
       // A modern request must say which version it speaks.
       throw new ProtocolError(errors.invalidParams, 'Missing ' + versionKey)
     }
+    if (method === 'ping') return {} // legacy lifecycle allows ping before initialization
     if (!legacy) throw new ProtocolError(errors.invalidRequest, 'Send initialize, or include ' + versionKey + ' in _meta')
-    if (method === 'ping') return {}
     const result = tools(method, params)
     if (!result) throw new ProtocolError(errors.methodNotFound, 'Method not found: ' + method)
     return { ...result }
@@ -115,8 +118,10 @@ export function createSession(server: Server) {
       const id = isObject(message) && (typeof message.id === 'string' || typeof message.id === 'number') ? message.id : null
       return { jsonrpc: '2.0', id, error: { code: errors.invalidRequest, message: 'Invalid request' } }
     }
+    // MCP forbids null ids, so only an absent id marks a notification (e.g. notifications/initialized).
+    if (message.id === null) return { jsonrpc: '2.0', id: null, error: { code: errors.invalidRequest, message: 'Request id must not be null' } }
     const hasId = typeof message.id === 'string' || typeof message.id === 'number'
-    if (!hasId) return undefined // notifications, including notifications/initialized
+    if (!hasId) return undefined
     const id = message.id as Id
     const params = isObject(message.params) ? message.params : {}
     try {

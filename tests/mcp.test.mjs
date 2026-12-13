@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { createApp } from '../server.mjs'
 
 const main = fileURLToPath(new URL('../dist/mcp/main.js', import.meta.url))
+const { openReadOnly } = await import('../dist/mcp/database.js')
 const modern = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} }
 const fileText = 'secret attachment body 7f3a'
 
@@ -48,7 +49,7 @@ async function fixture(t) {
   const work = await call('POST', '/projects', { title: '仕事' }, owner)
   const old = await call('POST', '/projects', { title: '過去' }, owner)
   const add = (project, body) => call('POST', `/projects/${project.id}/tasks`, body, owner)
-  const soon = await add(work, { title: '請求書を送る', due_date: '2091-01-10T00:00:00Z', description: '月末まで' })
+  const soon = await add(work, { title: '請求書を送る', due_date: '2091-01-10T15:00:00Z', description: '月末まで' })
   const later = await add(work, { title: '見積もりを直す', due_date: '2091-02-01T00:00:00Z' })
   const undated = await add(work, { title: '本棚を片付ける', description: '請求の控えも整理' })
   const finished = await add(work, { title: '契約書を読む', due_date: '2091-01-05T00:00:00Z' })
@@ -114,6 +115,8 @@ test('legacy clients complete the initialize handshake, ping and see exactly two
   const mcp = startMcp(t, { BITTERN_USER: 'mcp-owner', DB_PATH: dbPath })
   const early = await mcp.request('tools/list')
   assert.equal(early.error?.code, -32600, 'requests before initialize without _meta must be rejected')
+  assert.deepEqual((await mcp.request('ping')).result, {}, 'legacy clients may ping before initializing')
+  assert.equal((await mcp.request('ping', undefined, null)).error?.code, -32600, 'MCP request ids must not be null')
   const init = await mcp.request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
   assert.equal(init.result.protocolVersion, '2025-11-25')
   assert.deepEqual(init.result.capabilities, { tools: {} })
@@ -149,6 +152,8 @@ test('modern clients use server/discover and per-request versions (AC1, AC11)', 
   assert.equal(future.error.code, -32022)
   assert.deepEqual(future.error.data, { supported: ['2026-07-28'], requested: '2099-01-01' })
   assert.equal((await mcp.request('server/discover')).error.code, -32602, 'discover without a version is invalid')
+  const noCapabilities = await mcp.request('tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } })
+  assert.equal(noCapabilities.error?.code, -32602, 'clientCapabilities is a required _meta field')
   assert.equal((await mcp.request('tools/call', { name: 'drop_tables', arguments: {}, _meta: modern })).error.code, -32602)
 })
 
@@ -164,7 +169,15 @@ test('list_tasks filters one user\'s tasks and keeps archived projects out by de
     'soonest due first, undated last, archived and foreign tasks excluded')
   assert.deepEqual(await ids({ done: false }), [tasks.soon.id, tasks.later.id, tasks.undated.id])
   assert.deepEqual(await ids({ query: '請求' }), [tasks.soon.id, tasks.undated.id], 'title or description match')
+  assert.deepEqual(await ids({ done: true }), [tasks.finished.id])
   assert.deepEqual(await ids({ due_after: '2091-01-06', due_before: '2091-01-31' }), [tasks.soon.id])
+  // A date without a time covers the whole UTC day: "due by Jan 10" includes a task due at 15:00 that day.
+  assert.deepEqual(await ids({ done: false, due_before: '2091-01-10' }), [tasks.soon.id])
+  assert.deepEqual(await ids({ done: false, due_before: '2091-01-09' }), [])
+  assert.deepEqual(await ids({ due_after: '2091-01-10T15:00:00Z', due_before: '2091-01-10T15:00:00Z' }), [tasks.soon.id],
+    'both bounds are inclusive')
+  assert.equal((await mcp.tool('list_tasks', { due_before: '2091-01-10T15:00' })).isError, true,
+    'a date-time without an offset would depend on the server time zone')
   assert.deepEqual(await ids({ include_archived: true, query: '請求' }), [tasks.archived.id, tasks.soon.id, tasks.undated.id])
   assert.deepEqual(await ids({ project_id: tasks.foreign.project_id }), [])
   const limited = await mcp.tool('list_tasks', { limit: 2 })
@@ -177,7 +190,7 @@ test('list_tasks filters one user\'s tasks and keeps archived projects out by de
 })
 
 test('get_task returns history and metadata, never file contents, with user text under data (AC3, AC5, AC6)', async t => {
-  const { dbPath, tasks } = await fixture(t)
+  const { dbPath, tasks, call, owner } = await fixture(t)
   const mcp = await legacyClient(t, dbPath)
   const result = await mcp.tool('get_task', { id: tasks.soon.id })
   assert.ok(!result.isError, JSON.stringify(result))
@@ -199,6 +212,16 @@ test('get_task returns history and metadata, never file contents, with user text
     'attachment bytes must not be returned')
   assert.deepEqual(data.related, [{ kind: 'related', id: tasks.finished.id, title: '契約書を読む', done: true }])
   assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent, 'text content mirrors structured content')
+  assert.equal(data.comments_total, 2)
+  assert.equal(data.attachments_total, 1)
+
+  // Long histories are capped to the newest 100 comments so a single call cannot send everything.
+  for (let n = 1; n <= 100; n++) await call('POST', `/tasks/${tasks.soon.id}/comments`, { comment: 'log ' + n }, owner)
+  const capped = (await mcp.tool('get_task', { id: tasks.soon.id })).structuredContent.data
+  assert.equal(capped.comments_total, 102)
+  assert.equal(capped.comments.length, 100)
+  assert.equal(capped.comments.at(-1).comment, 'log 100', 'newest comment kept, still oldest first')
+  assert.equal(capped.comments[0].comment, 'log 1', 'the two oldest comments fall outside the cap')
 })
 
 test('another user\'s task looks exactly like a missing task (AC4)', async t => {
@@ -252,4 +275,38 @@ test('a missing user, unknown user or missing database exits without creating a 
     assert.match(stderr, /bittern-mcp:/)
   }
   assert.equal(existsSync(missingDb), false)
+})
+
+test('the database connection refuses writes and never creates a file (Constraints, AC9)', async t => {
+  const { dbPath } = await fixture(t)
+  const db = openReadOnly(dbPath)
+  t.after(() => db.close())
+  assert.throws(() => db.exec("INSERT INTO users (username, email, password_hash, created) VALUES ('x', 'x@example.org', 'x', 'x')"), /readonly/)
+  assert.throws(() => db.exec('CREATE TABLE intruder (id INTEGER)'), /readonly/)
+  const missing = join(tmpdir(), 'bittern-mcp-absent-' + process.pid + '.sqlite')
+  assert.throws(() => openReadOnly(missing), /Database not found/)
+  assert.equal(existsSync(missing), false)
+})
+
+test('an older database without detail tables reports a tool error instead of crashing', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'bittern-mcp-old-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dbPath = join(dir, 'old.sqlite')
+  const db = new DatabaseSync(dbPath)
+  db.exec(`
+    CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, email TEXT, password_hash TEXT, created TEXT);
+    CREATE TABLE projects (id INTEGER PRIMARY KEY, owner_id INTEGER, parent_id INTEGER, value TEXT);
+    CREATE TABLE tasks (id INTEGER PRIMARY KEY, project_id INTEGER, value TEXT);
+    INSERT INTO users VALUES (1, 'mcp-owner', 'o@example.org', 'x', '2026-01-01T00:00:00Z');
+  `)
+  db.prepare('INSERT INTO projects VALUES (1, 1, NULL, ?)').run(JSON.stringify({ title: '旧', description: '', is_archived: false, is_favorite: false, created: '', updated: '' }))
+  db.prepare('INSERT INTO tasks VALUES (1, 1, ?)').run(JSON.stringify({ title: '古いタスク', description: '', done: false, done_at: null, status: 'todo', priority: 0,
+    due_date: null, start_date: null, end_date: null, is_favorite: false, tags: [], created: '', updated: '' }))
+  db.close()
+  const mcp = await legacyClient(t, dbPath)
+  const listed = await mcp.tool('list_tasks', {})
+  assert.deepEqual(listed.structuredContent.data.tasks.map(task => task.title), ['古いタスク'])
+  const detail = await mcp.tool('get_task', { id: 1 })
+  assert.equal(detail.isError, true)
+  assert.match(detail.content[0].text, /Database error/)
 })

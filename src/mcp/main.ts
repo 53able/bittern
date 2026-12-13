@@ -1,9 +1,9 @@
 // Read-only MCP server over stdio. Start it from an AI client with
 // BITTERN_USER=<username> [DB_PATH=...] node dist/mcp/main.js (npm run prints banners on stdout).
-import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
+import { openReadOnly } from './database.js'
 import { createSession } from './protocol.js'
 import { createTools, toolDefinitions } from './tools.js'
 
@@ -16,15 +16,11 @@ const username = process.env.BITTERN_USER?.trim()
 if (!username) fail('Set BITTERN_USER to the Bittern username whose tasks should be readable.')
 // AI clients start this process from their own working directory, so the default is anchored to the repository.
 const path = process.env.DB_PATH ?? fileURLToPath(new URL('../../.data/db.sqlite', import.meta.url))
-// Opening a missing path would not create it read-only, but checking first gives a clear message.
-if (path === ':memory:' || !existsSync(path)) fail('Database not found at ' + path + '. Start Bittern once or set DB_PATH.')
-
 let db: DatabaseSync
 try {
-  db = new DatabaseSync(path, { readOnly: true })
-  db.exec('PRAGMA busy_timeout = 3000')
+  db = openReadOnly(path)
 } catch (error) {
-  fail('Cannot open ' + path + ' read-only: ' + (error instanceof Error ? error.message : String(error)))
+  fail(error instanceof Error ? error.message : String(error))
 }
 const user = db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').get(username)
 if (!user) fail('No Bittern user named ' + JSON.stringify(username) + ' in ' + path + '.')
