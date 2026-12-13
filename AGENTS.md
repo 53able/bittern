@@ -16,5 +16,5 @@ Bittern は Vikunja のクリーンルーム実装です。リポジトリ全体
 
 ## Always
 
-- 変更後に `npm run typecheck` と `npm test` を実行する。来歴の検査（`tests/provenance.test.mjs`）も含まれる。
+- 変更後に `npm run check` を実行し、成功の出力を確認してから完了とする。型検査、`npm test`（来歴の検査 `tests/provenance.test.mjs` を含む）、画面テストをまとめて回す。画面テストには agent-browser が必要で、ない環境では `npm run typecheck && npm test` を実行し、画面テストを省いたことを報告する。理由: 兄弟要素の key の重複など、画面テストでしか検出できない不具合がある（017）。
 - NOTICE.md や README に法的な主張を書くときは、リポジトリで確認できる事実か、作成者の自己申告かを区別する。
