@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { TaskPatchInput } from '#server/tasks.js'
+import { ActionButton, FieldSurface } from './glass-controls.js'
 import type { Reminder, Task } from './models.js'
 
 const day = 86400
@@ -176,23 +177,23 @@ export function Schedule({draft, onChange}: ScheduleProps) {
   return <section className="task-schedule" aria-labelledby="schedule-title" ref={section}>
     <h3 id="schedule-title">繰り返しとリマインダー</h3>
     <div className="pair">
-      <label>繰り返し<select id="schedule-repeat" value={repeat.mode}
+      <label>繰り返し<FieldSurface><select id="schedule-repeat" value={repeat.mode}
         onChange={event => updateRepeat({mode: event.currentTarget.value as RepeatDraft['mode']})}>
         {options(repeatOptions)}
-      </select></label>
+      </select></FieldSurface></label>
       <label data-schedule-anchor hidden={repeat.mode === 'none' || repeat.mode === 'monthly'}>
-        次回の基準<select id="schedule-anchor" value={repeat.anchor}
+        次回の基準<FieldSurface><select id="schedule-anchor" value={repeat.anchor}
           onChange={event => updateRepeat({anchor: event.currentTarget.value})}>
           {options({0: '前回の予定日', 2: '完了した日時'})}
-        </select>
+        </select></FieldSurface>
       </label>
     </div>
     <div className="pair" data-schedule-interval hidden={repeat.mode !== 'custom'}>
-      <label>間隔<input id="schedule-amount" type="number" min="1" step="1"
+      <label>間隔<FieldSurface><input id="schedule-amount" type="number" min="1" step="1"
         disabled={repeat.mode !== 'custom'} value={repeat.amount}
-        onChange={event => updateRepeat({amount: event.currentTarget.value})} /></label>
-      <label>間隔の単位<select id="schedule-unit" value={repeat.unit}
-        onChange={event => updateRepeat({unit: event.currentTarget.value})}>{options(units)}</select></label>
+        onChange={event => updateRepeat({amount: event.currentTarget.value})} /></FieldSurface></label>
+      <label>間隔の単位<FieldSurface><select id="schedule-unit" value={repeat.unit}
+        onChange={event => updateRepeat({unit: event.currentTarget.value})}>{options(units)}</select></FieldSurface></label>
     </div>
     <div className="schedule-reminders">
       {reminders.map((row, index) => {
@@ -200,16 +201,16 @@ export function Schedule({draft, onChange}: ScheduleProps) {
         const hasOffset = row.direction !== '0'
         return <div key={row.id} className="schedule-reminder" data-reminder-id={row.id}>
           <div className="schedule-reminder-heading">
-            <label>通知の基準<select data-reminder-kind value={row.kind}
+            <label>通知の基準<FieldSurface><select data-reminder-kind value={row.kind}
               onChange={event => updateReminder(row.id, {kind: event.currentTarget.value as ReminderDraft['kind']})}>
               {options(reminderKinds)}
-            </select></label>
+            </select></FieldSurface></label>
             <button type="button" data-reminder-remove aria-label="リマインダーを削除"
               onClick={() => removeReminder(index)}>削除</button>
           </div>
           <div data-reminder-absolute hidden={relative}>
-            <label>通知日時（ローカル時刻）<input type="datetime-local" data-reminder-date value={row.date}
-              onChange={event => updateReminder(row.id, {date: event.currentTarget.value})} /></label>
+            <label>通知日時（ローカル時刻）<FieldSurface><input type="datetime-local" data-reminder-date value={row.date}
+              onChange={event => updateReminder(row.id, {date: event.currentTarget.value})} /></FieldSurface></label>
           </div>
           <div data-reminder-relative hidden={!relative}>
             <div className="pair">
@@ -231,6 +232,6 @@ export function Schedule({draft, onChange}: ScheduleProps) {
         </div>
       })}
     </div>
-    <button type="button" id="schedule-add-reminder" onClick={addReminder}>＋ リマインダーを追加</button>
+    <ActionButton type="button" id="schedule-add-reminder" onClick={addReminder}>＋ リマインダーを追加</ActionButton>
   </section>
 }

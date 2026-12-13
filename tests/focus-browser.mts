@@ -205,7 +205,7 @@ try {
   await expectFocus(repeat)
   await browser('tab', 'focus-project')
   await untilText('#focusResumeTitle', repeat.title)
-  await click('[data-view="board"]')
+  await browser('find', 'role', 'radio', 'click', '--name', 'カンバン', '--exact')
   const doneBucket = project.views.find((view: {view_kind: string}) => view.view_kind === 'kanban').done_bucket_id
   await state('[data-move="' + repeat.id + '"]')
   await browser('select', '[data-move="' + repeat.id + '"]', String(doneBucket))
