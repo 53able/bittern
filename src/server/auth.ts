@@ -110,7 +110,13 @@ export function authOptions(db: DatabaseSync, secret: string) {
           db.prepare('INSERT INTO projects (owner_id, value) VALUES (?, ?)')
             .run(Number(user.id), JSON.stringify(updatedProject({title: 'Inbox'}, now)))
         } catch (error) {
-          db.prepare('DELETE FROM users WHERE id = ?').run(Number(user.id))
+          try {
+            db.prepare('DELETE FROM users WHERE id = ?').run(Number(user.id))
+          } catch (cleanup) {
+            // Left behind: an account without its Inbox. It still signs in and can create
+            // projects; README says how to remove it.
+            console.error(`Sign-up of user ${user.id} failed and the account could not be removed:`, cleanup)
+          }
           throw error
         }
       }}},
