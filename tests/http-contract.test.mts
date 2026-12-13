@@ -4,13 +4,16 @@ import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
 import type { TestContext } from 'node:test'
 import { createApp } from '../server.mts'
+import { authClient, testAuthSecret } from './fixtures/session.mts'
 
 async function start(t: TestContext) {
-  const server = createApp({dbPath: ':memory:'})
+  const server = createApp({dbPath: ':memory:', authSecret: testAuthSecret})
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => new Promise<void>(resolve => server.close(() => resolve())))
-  return (path: string, options?: RequestInit & { duplex?: 'half' }) => fetch('http://127.0.0.1:' + (server.address() as AddressInfo).port + path, options)
+  const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+  const request = (path: string, options?: RequestInit & { duplex?: 'half' }) => fetch(origin + path, options)
+  return Object.assign(request, {auth: authClient(origin)})
 }
 
 test('static allowlist, HEAD, ranges, headers and exact API prefix', async t => {
@@ -37,16 +40,19 @@ test('static allowlist, HEAD, ranges, headers and exact API prefix', async t => 
 
 test('JSON accepts headerless input and limits bytes for fixed and streamed bodies', async t => {
   const request = await start(t)
+  // The unauthenticated /login used to exercise the body reader; it moved to /api/auth
+  // (specs/018-better-auth), so a signed-in JSON route does now.
+  const token = await request.auth.signUp({username: 'reader', password: 'demo-only-123'})
   const cases: [string, number, string][] = [
     ['{',400,'Request body must be valid JSON'],['[]',400,'Expected a JSON object'],
-    ['{}'.padEnd(65536),401,'Invalid username or password'],
+    ['{}'.padEnd(65536),422,'title must be between 1 and 250 characters'],
     ['{}'.padEnd(65537),413,'Request body is too large'],
   ]
   for (const [input,status,message] of cases) {
     for (const chunked of [false,true]) {
       const bytes = Buffer.from(input)
       const body = chunked ? new ReadableStream({start(s){s.enqueue(bytes);s.close()}}) : bytes
-      const r = await request('/api/v2/login',{method:'POST',body,duplex:'half'})
+      const r = await request('/api/v2/projects',{method:'POST',body,duplex:'half',headers:{Authorization:'Bearer '+token}})
       assert.equal(r.status,status)
       assert.deepEqual(await r.json(),{message})
     }

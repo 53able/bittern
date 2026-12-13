@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto'
 import {once} from 'node:events'
 import {promisify} from 'node:util'
 import {createApp} from '../server.mts'
+import {authClient, testAuthSecret} from './fixtures/session.mts'
 import type {AddressInfo} from 'node:net'
 
 const run = promisify(execFile)
@@ -18,7 +19,7 @@ async function evaluate(script: string) {
   return (await browser('eval', script)).result
 }
 
-const server = createApp({dbPath: ':memory:'})
+const server = createApp({dbPath: ':memory:', authSecret: testAuthSecret})
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
@@ -33,8 +34,7 @@ async function api(method: string, path: string, body?: unknown, token?: string)
 }
 async function register(username: string) {
   const password = randomUUID()
-  await api('POST', '/register', {username, password, email: username + '@example.org'})
-  const {token} = await api('POST', '/login', {username, password})
+  const token = await authClient(origin).signUp({username, password})
   return {username, password, token}
 }
 import {mkdtempSync, writeFileSync, rmSync} from 'node:fs'

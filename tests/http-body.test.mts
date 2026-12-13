@@ -9,6 +9,7 @@ import type { AddressInfo } from 'node:net'
 import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 import { createApp } from '../server.mts'
+import { authClient, testAuthSecret } from './fixtures/session.mts'
 
 const uploadLimit = 20 * 1024 * 1024
 const boundary = 'bittern-multipart-test'
@@ -31,11 +32,13 @@ function multipart(files: readonly (readonly [string, string | Buffer])[]) {
 }
 
 async function fixture(t: TestContext, dbPath = ':memory:') {
-  const server = createApp({ dbPath })
+  const server = createApp({ dbPath, authSecret: testAuthSecret })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())))
-  const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/api/v2'
+  const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+  const base = origin + '/api/v2'
+  const auth = authClient(origin)
 
   async function call(path: string, method: string, status: number, body?: unknown, token?: string) {
     const headers: Record<string, string> = {}
@@ -46,11 +49,7 @@ async function fixture(t: TestContext, dbPath = ':memory:') {
     return response
   }
 
-  async function account(username: string) {
-    const password = 'test fixture password'
-    await call('/register', 'POST', 201, { username, email: username + '@example.org', password })
-    return (await (await call('/login', 'POST', 200, { username, password })).json()).token
-  }
+  const account = (username: string) => auth.signUp({ username, password: 'test fixture password' })
 
   const token = await account('uploader')
   const project = await (await call('/projects', 'POST', 201, { title: 'Uploads' }, token)).json()

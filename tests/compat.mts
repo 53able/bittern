@@ -3,13 +3,19 @@ import {randomUUID} from 'node:crypto'
 import {once} from 'node:events'
 import {readFileSync,writeFileSync} from 'node:fs'
 import type {AddressInfo} from 'node:net'
+import {authClient,testAuthSecret} from './fixtures/session.mts'
 
 // Response shapes: only the fields this script reads.
 interface Entity{id:number,title:string}
 interface Bucket extends Entity{tasks?:Entity[]}
 interface Attachment{id:number,file:{name:string,size:number}}
 
-async function exercise(port:number){
+// The recorded trace starts with the upstream /register and /login. Bittern moved
+// accounts to /api/auth (specs/018-better-auth), so it signs up there and is
+// compared from the third step on; --record against upstream still uses v2.
+const accountSteps=[['POST','/register'],['POST','/login']]
+
+async function exercise(port:number,upstream=false){
   let token:string|undefined
   const trace:[string,string,number,unknown][]=[]
   async function call<T=unknown>(method:string,path:string,body?:unknown,select?:(x:T)=>unknown):Promise<T>{
@@ -27,8 +33,14 @@ async function exercise(port:number){
     return x as T
   }
   const username='test'+randomUUID().slice(0,8), password=randomUUID()
-  await call('POST','/register',{username,password,email:username+'@example.org'})
-  token=(await call<{token:string}>('POST','/login',{username,password})).token
+  if(upstream){
+    await call('POST','/register',{username,password,email:username+'@example.org'})
+    token=(await call<{token:string}>('POST','/login',{username,password})).token
+  }else{
+    const origin='http://127.0.0.1:'+port
+    token=await authClient(origin,(path,init)=>fetch(origin+path,{...init,signal:AbortSignal.timeout(5000),redirect:'error'}))
+      .signUp({username,password})
+  }
   const p=await call<{id:number,views:{view_kind:string}[]}>('POST','/projects',{title:'Studio'},x=>x.views.map(v=>v.view_kind))
   const project='/projects/'+p.id
   const create=(title:string)=>call<Entity>('POST',project+'/tasks',{title},x=>x.title)
@@ -77,17 +89,19 @@ async function exercise(port:number){
 
 const file=new URL('../docs/compat-v2.json',import.meta.url)
 if(process.argv.includes('--record')){
-  const trace=await exercise(34757)
-  assert.deepEqual(await exercise(34757),trace)
+  const trace=await exercise(34757,true)
+  assert.deepEqual(await exercise(34757,true),trace)
   writeFileSync(file,JSON.stringify(trace,null,2)+'\n')
   console.log(trace)
 }else{
   const {createApp}=await import('../server.mts')
-  const server=createApp({dbPath:':memory:'})
+  const server=createApp({dbPath:':memory:',authSecret:testAuthSecret})
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   try{
-    const expected=JSON.parse(readFileSync(file,'utf8'))
+    const recorded=JSON.parse(readFileSync(file,'utf8'))
+    assert.deepEqual(recorded.slice(0,2).map(([method,path]:[string,string])=>[method,path]),accountSteps)
+    const expected=recorded.slice(accountSteps.length)
     const actual=await exercise((server.address() as AddressInfo).port)
     assert.deepEqual(actual,expected)
     console.log(actual.length+' responses match • views, buckets, comments, labels, relations, files')

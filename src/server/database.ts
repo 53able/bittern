@@ -1,16 +1,24 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { Context, Project, Row, Task, TaskValue } from './context.js'
 import { reject } from './http.js'
+import { migrateAuth } from './migrate-auth.js'
 
 export function openDatabase(path: string) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+  // Only a file that already held data needs a backup before migrating.
+  const existing = path !== ':memory:' && existsSync(path) ? path : undefined
   const db = new DatabaseSync(path)
   db.exec(`
+    PRAGMA busy_timeout = 3000;
     PRAGMA foreign_keys = ON;
     PRAGMA journal_mode = WAL;
-    PRAGMA busy_timeout = 3000;
+  `)
+  // Under the write lock, so a second process starting at the same moment waits and then
+  // sees the tables (and the migration) the first one made.
+  db.exec('BEGIN IMMEDIATE')
+  db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -38,6 +46,13 @@ export function openDatabase(path: string) {
     CREATE INDEX IF NOT EXISTS projects_by_parent ON projects(parent_id);
     CREATE INDEX IF NOT EXISTS tasks_by_project ON tasks(project_id);
   `)
+  db.exec('COMMIT')
+  try {
+    migrateAuth(db, existing)
+  } catch (error) {
+    db.close()
+    throw error
+  }
   return db
 }
 

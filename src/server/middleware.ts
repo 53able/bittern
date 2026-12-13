@@ -1,10 +1,11 @@
 import { createMiddleware } from 'hono/factory'
 import { secureHeaders } from 'hono/secure-headers'
 import type { ErrorHandler } from 'hono'
+import type { Auth } from './auth.js'
 import type { Env } from './context.js'
 import { ConflictingStatus } from '../tasks/update.js'
 import { ScheduleError } from '../tasks/schedule.js'
-import { json, RequestError } from './http.js'
+import { json, reject, RequestError } from './http.js'
 
 export const security = secureHeaders({
   xFrameOptions: 'DENY', referrerPolicy: 'no-referrer', xContentTypeOptions: true,
@@ -13,11 +14,17 @@ export const security = secureHeaders({
   xPermittedCrossDomainPolicies: false, xXssProtection: false,
 })
 
-export function sessionGuard(authenticate: (header?: string) => Env['Variables']) {
+// /api/v2 accepts signed Bearer tokens only. Session cookies are never issued
+// (src/server/auth.ts), so a stray cookie cannot authenticate here either.
+export function sessionGuard(auth: Auth) {
   return createMiddleware<Env>(async (c, next) => {
-    const session = authenticate(c.req.header('Authorization'))
-    c.set('ownerId', session.ownerId)
-    c.set('hash', session.hash)
+    // Same strict form as before 018: one space and nothing around the token.
+    // better-auth alone would also accept extra whitespace.
+    const token = c.req.header('Authorization')?.match(/^Bearer (\S+)$/i)?.[1]
+    if (!token) reject(401, 'Authentication required')
+    const session = await auth.api.getSession({headers: new Headers({authorization: 'Bearer ' + token})})
+    if (!session) reject(401, 'Authentication required')
+    c.set('ownerId', Number(session.user.id))
     await next()
   })
 }

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { createApi, session } from '#dist/web/api.js'
 import { read, readFile } from '#dist/web/rpc.js'
 import { createHonoApp } from '#dist/server/app.js'
+import { signOut, signUp } from '#dist/web/auth-api.js'
+import { testAuthSecret } from './fixtures/session.mts'
 
 
 function setup(t: TestContext, send: (url: string | URL | Request, init?: RequestInit) => Response | Promise<Response>) {
@@ -23,12 +25,17 @@ function setup(t: TestContext, send: (url: string | URL | Request, init?: Reques
 }
 
 test('hc uses real v2 paths, unchanged 304 and bodyless deletes without duplicate notifications',async t=>{
-  const {app,close} = createHonoApp({dbPath:':memory:'})
+  const {app,close} = createHonoApp({dbPath:':memory:',authSecret:testAuthSecret})
   t.after(close)
-  const {api,events} = setup(t,(url,init)=>app.request(url,init))
+  // Same-origin like the page: the browser adds Origin, which better-auth requires.
+  const {api,events} = setup(t,(url,init)=>{
+    const headers = new Headers(init?.headers)
+    headers.set('Origin','http://localhost')
+    return app.request(url,{...init,headers})
+  })
   const credentials = {username:'rpc-user',password:'example-password'}
-  await api.client.register.$post({json:{...credentials,email:'rpc@example.org'}})
-  session.start((await read(api.client.login.$post({json:credentials}))).token)
+  // /api/auth sits outside the hc client (src/web/auth-api.ts) and stores the token in session.
+  await signUp({...credentials,email:'rpc@example.org'})
   assert.equal((await api.user()).username,credentials.username)
   const [project] = await api.projects()
   events.length = 0
@@ -37,7 +44,7 @@ test('hc uses real v2 paths, unchanged 304 and bodyless deletes without duplicat
   assert.equal(await api.updateTask(task.id,{title:'Draft'}),undefined)
   assert.equal((await api.updateTask(task.id,{priority:1}))?.priority,1)
   assert.equal(await api.deleteTask(task.id),undefined)
-  await api.client.logout.$post()
+  await signOut()
   assert.deepEqual(events,['write','write','write'])
   await assert.rejects(api.user(),/Authentication required/)
   assert.deepEqual(events,['write','write','write','expired'])
