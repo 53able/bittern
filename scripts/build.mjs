@@ -37,6 +37,7 @@ try {
     }
   }
   writeThirdPartyLicenses(metafile, resolve(output, 'THIRD-PARTY-LICENSES.txt'))
+  cpSync('assets/icon.svg', resolve(output, 'web/icon.svg'))
   for (const file of ['index.html', 'style.css', 'details.css', 'schedule.css']) {
     cpSync('public/' + file, resolve(output, 'web', file))
   }

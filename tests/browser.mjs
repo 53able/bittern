@@ -1,4 +1,5 @@
 // Requires agent-browser and an isolated, short-lived server.
+import {readFile} from 'node:fs/promises'
 import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -21,6 +22,23 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 const run=promisify(execFile)
 const browser=(...args)=>run('agent-browser',['--session',username,...args],{timeout:20000})
+async function checkBrand() {
+  await browser('eval', `(async () => {
+    const brand = document.querySelector('.brand')
+    const icon = brand.querySelector('img')
+    await icon.decode()
+    const tab = document.querySelector('link[rel="icon"]')
+    if (tab?.href !== location.origin + '/icon.svg' || icon.src !== tab.href ||
+        icon.width !== 32 || icon.height !== 32 || icon.alt !== '' ||
+        brand.innerText.trim() !== 'Bittern') throw Error('Unexpected Bittern branding')
+    const source = icon.src
+    icon.src = 'data:image/png,invalid'
+    await icon.decode().catch(() => {})
+    if (icon.naturalWidth || brand.innerText.trim() !== 'Bittern') throw Error('Missing fallback')
+    icon.src = source
+    await icon.decode()
+  })()`)
+}
 const list = '#results [data-react-list]'
 try{
   await call('POST','/register',{username,password,email:username+'@example.org'})
@@ -29,11 +47,19 @@ try{
   await call('PATCH','/projects/'+inbox.id,{is_archived:true})
   const p=await call('POST','/projects',{title:'Active'})
   const t=await call('POST','/projects/'+p.id+'/tasks',{title:'draft',tags:['a,b'],due_date:'2026-12-10T15:36:00Z'})
+  const icon = await fetch(origin+'/icon.svg')
+  assert.equal(icon.status,200)
+  assert.match(icon.headers.get('content-type'),/^image\/svg\+xml\b/)
+  assert.equal(await icon.text(),await readFile('assets/icon.svg','utf8'))
   await browser('open',origin)
+  await browser('wait','#login')
+  await checkBrand()
   await browser('fill','[name=username]',username)
   await browser('fill','[name=password]',password)
   await browser('click','#login .primary')
   await browser('wait', list + ' .task')
+  await checkBrand()
+  console.log('PASS shared icon and accessible brand before and after login')
   await browser('click', list + ' .task')
   await browser('fill','#editor [name=title]','revised')
   await call('PATCH','/tasks/'+t.id,{priority:4})

@@ -51,6 +51,9 @@ button.primary {
 button.primary:hover { background: var(--forest-dark); }
 p, h1, h2, h3 { margin: 0; }
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   font-family: Georgia, "Hiragino Mincho ProN", serif;
   font-weight: 600;
   font-size: 2rem;
