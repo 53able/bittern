@@ -16,6 +16,10 @@ type Edit =
   | {kind:'projects'|'tasks', item?: Task | Project}
   | {kind:'board'|'bucket'|'rename', bucket: Bucket | undefined}
 
+function Brand() {
+  return <div className="brand"><img src="/icon.svg" width="32" height="32" alt=""/>Bittern</div>
+}
+
 function Login({onLogin,notify}: {onLogin:(user:User)=>void,notify:Notify}) {
   const [register,setRegister] = useState(false)
   const [busy,setBusy] = useState(!!session.token())
@@ -43,7 +47,7 @@ function Login({onLogin,notify}: {onLogin:(user:User)=>void,notify:Notify}) {
   }
   const label = register ? '新規登録' : 'ログイン'
   return <section id="auth" hidden={busy && !!session.token()}>
-    <div className="intro"><div className="brand">◒ Bittern</div><h1>今日の仕事を、<br/>ひとつずつ。</h1><p>リストで集めて、カンバンで進める。</p></div>
+    <div className="intro"><Brand/><h1>今日の仕事を、<br/>ひとつずつ。</h1><p>リストで集めて、カンバンで進める。</p></div>
     <form id="login" onSubmit={submit}><h2>{label}</h2>
       <label>ユーザー名<input name="username" required autoComplete="username"/></label>
       <label id="mail" hidden={!register}>メールアドレス<input name="email" type="email" disabled={!register} required={register} autoComplete="email"/></label>
@@ -149,7 +153,7 @@ function Workspace({user,signOut,notify,notice}: {
   const alert = <div id="notice" role="alert" hidden={!notice}>{notice}</div>
   return <>
     <div id="workspace" className={[menu?'open':'',state.open?'is-focusing':''].join(' ')}>
-      <aside><div className="brand">◒ Bittern</div>
+      <aside><Brand/>
         <Nav projects={projects} current={current} onNavigate={navigate} onNewProject={()=>setEdit({kind:'projects'})}/>
         <footer><span id="account">{user.username}</span><button id="logout" onClick={logout}>ログアウト</button></footer>
       </aside>

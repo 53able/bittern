@@ -3,6 +3,7 @@ import type { Hono } from 'hono'
 import type { Env } from './context.js'
 
 const assets = new Map<string, string>([
+  ['/icon.svg', 'image/svg+xml'],
   ['/', 'text/html'], ['/app.js', 'text/javascript'], ['/style.css', 'text/css'], ['/details.css', 'text/css'], ['/schedule.css', 'text/css'],
 ])
 
