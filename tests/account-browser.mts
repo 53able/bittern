@@ -72,12 +72,16 @@ try {
     return true })()`)
   await browser('click', '#revoke-others')
   await until(`[...document.querySelectorAll('#notice')].some(n => n.textContent.startsWith('ほかの端末をログアウトしました。一覧を更新できませんでした'))`)
+  // Until the settings are read back, what is shown may be out of date: nothing can be changed.
+  await browser('wait', '#settings-reload')
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('#password-form .primary, #two-factor-enable .primary')].map(b => b.disabled)`),
+    [true, true])
   await evaluate('(window.restoreFetch(), true)')
-  await browser('click', '#settings-close')
-  await openSettings()
-  await until(`document.querySelectorAll('#sessions li').length === 1`)
+  await browser('click', '#settings-reload')
+  await until(`!document.querySelector('#settings-reload') && document.querySelectorAll('#sessions li').length === 1`)
+  assert.equal(await evaluate(`document.querySelector('#password-form .primary').disabled`), false)
   assert.deepEqual([await userStatus(other), await userStatus(another), await userStatus(await pageToken())], [401, 401, 200])
-  console.log('PASS the session list marks this device, signs out one other device, and signing out the others revokes their tokens even when the list cannot be reloaded')
+  console.log('PASS the session list marks this device, signs out one other device, and signing out the others revokes their tokens even when the list cannot be reloaded, which locks the settings until they are read again')
 
   const beforeChange = await pageToken()
   await browser('fill', '#password-form [name=current]', 'not-the-password')

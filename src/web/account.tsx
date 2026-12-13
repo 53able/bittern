@@ -19,16 +19,30 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
   const [twoFactor, setTwoFactor] = useState<boolean>()
   const [enrolment, setEnrolment] = useState<Enrolment>()
   const [busy, setBusy] = useState(false)
+  // Set when the settings could not be read back: what is shown may be out of date, so
+  // nothing can be changed until they are reloaded.
+  const [stale, setStale] = useState(false)
+  const locked = busy || stale
 
   async function load() {
     const [list, enabled] = await Promise.all([listSessions(), twoFactorEnabled()])
     setSessions(list.toSorted((a, b) => Number(b.current) - Number(a.current)))
     setTwoFactor(enabled)
+    setStale(false)
+  }
+  /** Loads the settings; on failure they are marked stale and the reason is shown. */
+  async function reload() {
+    try {
+      await load()
+    } catch (error) {
+      if (!(error instanceof SessionExpired)) setStale(true)
+      throw error
+    }
   }
   useLayoutEffect(() => {
     if (!open) return
     dialog.current?.showModal()
-    load().catch(failed)
+    reload().catch(failed)
   }, [open])
   /** An expired session goes back to the sign-in screen, as /api/v2 does on 401. */
   function failed(error: unknown) {
@@ -47,7 +61,7 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
   /** Runs one settings action; the form is reset only when it succeeds. */
   async function act(event: FormEvent<HTMLFormElement> | null, action: (form: FormData) => Promise<string | void>) {
     event?.preventDefault()
-    if (busy) return
+    if (locked) return
     const target = event?.currentTarget
     setBusy(true)
     try {
@@ -55,7 +69,7 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
       target?.reset()
       // The change is done even if the list cannot be refreshed, so say both.
       try {
-        await load()
+        await reload()
       } catch (error) {
         if (error instanceof SessionExpired) throw error
         notify((message ? message + '。' : '') + '一覧を更新できませんでした（' + errorMessage(error) + '）。開き直してください')
@@ -73,6 +87,11 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
   return <dialog id="settings-dialog" ref={dialog} onCancel={close}>
     <div className="settings">
       <header><h2>アカウント設定</h2><button type="button" id="settings-close" onClick={close}>閉じる</button></header>
+      {stale && <p id="settings-stale">設定を読み込めませんでした。読み込み直すまで変更できません。
+        <button type="button" id="settings-reload" disabled={busy} onClick={async () => {
+          setBusy(true)
+          try { await reload() } catch (error) { failed(error) } finally { setBusy(false) }
+        }}>読み込み直す</button></p>}
 
       <section aria-labelledby="password-heading">
         <h3 id="password-heading">パスワード</h3>
@@ -84,7 +103,7 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
           <label>新しいパスワード（8〜128文字）
             <input name="next" type="password" required minLength={8} maxLength={128} autoComplete="new-password"/></label>
           <label className="check"><input name="revoke" type="checkbox" defaultChecked/>ほかの端末をログアウトする</label>
-          <button className="primary" disabled={busy}>パスワードを変更</button>
+          <button className="primary" disabled={locked}>パスワードを変更</button>
         </form>
       </section>
 
@@ -95,14 +114,14 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
             <strong>{item.current ? 'この端末' : item.userAgent || '不明な端末'}</strong>
             {item.current && item.userAgent && <small>{item.userAgent}</small>}
             <small>{item.ipAddress ?? 'IP 不明'} ・ 最終更新 {time(item.updatedAt)} ・ 期限 {time(item.expiresAt)}</small>
-            {!item.current && <button type="button" className="revoke" data-session={item.id} disabled={busy}
+            {!item.current && <button type="button" className="revoke" data-session={item.id} disabled={locked}
               onClick={() => act(null, async () => {
                 await revokeSession(item.id)
                 return 'その端末をログアウトしました'
               })}>この端末をログアウト</button>}
           </li>)}
         </ul>}
-        <button type="button" id="revoke-others" disabled={busy || !sessions || sessions.length < 2}
+        <button type="button" id="revoke-others" disabled={locked || !sessions || sessions.length < 2}
           onClick={() => act(null, async () => {
             await revokeOtherSessions()
             return 'ほかの端末をログアウトしました'
@@ -117,14 +136,14 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
           return '二要素認証を無効にしました'
         })}>
           <label>パスワード<input name="password" type="password" required autoComplete="current-password"/></label>
-          <button className="danger" disabled={busy}>無効にする</button>
+          <button className="danger" disabled={locked}>無効にする</button>
         </form>}
         {twoFactor === false && !enrolment && <form id="two-factor-enable" onSubmit={event => act(event, async form => {
           const {totpURI, backupCodes} = await enableTwoFactor(field(form, 'password'))
           setEnrolment({uri: totpURI, secret: new URL(totpURI).searchParams.get('secret') ?? '', backupCodes})
         })}>
           <label>パスワード<input name="password" type="password" required autoComplete="current-password"/></label>
-          <button className="primary" disabled={busy}>有効にする</button>
+          <button className="primary" disabled={locked}>有効にする</button>
         </form>}
         {twoFactor === false && enrolment && <div id="two-factor-enrolment">
           <p>認証アプリにこの URI を登録するか、秘密鍵を手入力してください。表示されたコードを入力すると有効になります。</p>
@@ -140,7 +159,7 @@ export function AccountSettings({open, onClose, onExpired, notify, children}: {
             <label>確認コード<input id="totp-code" name="code" required inputMode="numeric" autoComplete="one-time-code"/></label>
             <div className="actions">
               <button type="button" disabled={busy} onClick={() => setEnrolment(undefined)}>やめる</button>
-              <button className="primary" disabled={busy}>確認して有効にする</button>
+              <button className="primary" disabled={locked}>確認して有効にする</button>
             </div>
           </form>
         </div>}
