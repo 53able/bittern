@@ -9,35 +9,35 @@ Execution mode: single-session（新しいファイルが中心で、diff は1�
 - Verify: 追記の出典 URL を開いて照合する
 
 ## T2: 読み取り専用で DB を開き、利用者を解決する
-- [ ] Status
+- [x] Status
 - Done when: `BITTERN_USER` と `DB_PATH` から利用者 ID を得て、未設定・該当なし・DB なしの場合は DB ファイルを作らずに終了コード1で終わる（AC9）
 - Depends on: none
 - Files: `src/mcp/main.ts`, `src/server/database.ts`（export の追加だけ）
 - Verify: `npm run typecheck`
 
 ## T3: プロトコル層を作る
-- [ ] Status
+- [x] Status
 - Done when: 旧方式（initialize、ping）と現行版（server/discover、要求ごとの版の確認と -32022）の両方に応答し、不正な JSON と未知のメソッドには JSON-RPC 2.0 のエラーを返す
 - Depends on: T1
 - Files: `src/mcp/protocol.ts`
 - Verify: `npm run typecheck`
 
 ## T4: 2つのツールを実装する
-- [ ] Status
+- [x] Status
 - Done when: `list_tasks` と `get_task` が AC2〜AC6 の形で応答する
 - Depends on: T2, T3
 - Files: `src/mcp/tools.ts`, `package.json`（`scripts.mcp`）
 - Verify: `npm run build && BITTERN_USER=<名前> npm run mcp` に手で JSON-RPC を送って確認する
 
 ## T5: テストを追加する
-- [ ] Status
+- [x] Status
 - Done when: `tests/mcp.test.mjs` が AC1〜AC9 と AC11 を検証し、旧方式と現行版の両方のクライアントの流れで `npm test` の中で通る
 - Depends on: T4
 - Files: `tests/mcp.test.mjs`
 - Verify: `npm test`
 
 ## T6: README と境界台帳を更新し、全体を検証する
-- [ ] Status
+- [x] Status
 - Done when: README に AC10 の3項目、`docs/boundaries.md` に BND-010 があり、`npm run typecheck` と `npm test` が通る
 - Depends on: T5
 - Files: `README.md`, `docs/boundaries.md`
