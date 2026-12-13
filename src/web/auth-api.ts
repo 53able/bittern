@@ -84,8 +84,23 @@ export async function signOut() {
 // revokeOtherSessions, and turning two-factor on or off, replace this session too:
 // the old token stops working, so the new one from set-auth-token takes its place.
 
-function replace(token: string | null) {
-  if (token) session.start(token)
+/** Thrown when the user signed out or in again while a settings request was in flight. */
+const changedSession = () => Error('ログイン状態が変わりました')
+
+/**
+ * Sends one settings request with the current token. If the signed-in session changed
+ * while it was in flight (sign-out, another sign-in), its answer is dropped: a token it
+ * carries must not sign the page back in, so that session is signed out on the server.
+ */
+async function settingsRequest(path: string, body: unknown) {
+  const token = session.token()
+  const result = await request(path, body, token)
+  if (session.token() !== token) {
+    if (result.token) await authRequest('/sign-out', {}, result.token).catch(() => undefined)
+    throw changedSession()
+  }
+  if (result.token) session.start(result.token)
+  return result
 }
 
 export interface SessionSummary {
@@ -95,8 +110,10 @@ export interface SessionSummary {
 
 /** The user's sessions, without their tokens. */
 export async function listSessions(): Promise<SessionSummary[]> {
-  const {data} = await request('/list-sessions', undefined, session.token())
-  const own = session.token()?.split('.')[0]
+  const token = session.token()
+  const {data} = await request('/list-sessions', undefined, token)
+  if (session.token() !== token) throw changedSession()
+  const own = token?.split('.')[0]
   const rows = Array.isArray(data) ? data as (Omit<SessionSummary, 'current'> & {token: string})[] : []
   sessionTokens.clear()
   for (const row of rows) sessionTokens.set(row.id, row.token)
@@ -118,7 +135,7 @@ export async function revokeOtherSessions() {
 }
 
 export async function changePassword(currentPassword: string, newPassword: string, revokeOtherSessions: boolean) {
-  replace((await request('/change-password', {currentPassword, newPassword, revokeOtherSessions}, session.token())).token)
+  await settingsRequest('/change-password', {currentPassword, newPassword, revokeOtherSessions})
 }
 
 export async function twoFactorEnabled() {
@@ -129,15 +146,14 @@ export async function twoFactorEnabled() {
 
 /** Starts enrolment; two-factor is on only after confirmTwoFactor. */
 export async function enableTwoFactor(password: string) {
-  const {data, token} = await request('/two-factor/enable', {password}, session.token())
-  replace(token)
+  const {data} = await settingsRequest('/two-factor/enable', {password})
   return data as {totpURI: string, backupCodes: string[]}
 }
 
 export async function confirmTwoFactor(code: string) {
-  replace((await request('/two-factor/verify-totp', {code}, session.token())).token)
+  await settingsRequest('/two-factor/verify-totp', {code})
 }
 
 export async function disableTwoFactor(password: string) {
-  replace((await request('/two-factor/disable', {password}, session.token())).token)
+  await settingsRequest('/two-factor/disable', {password})
 }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createApi, session } from '#dist/web/api.js'
 import { read, readFile } from '#dist/web/rpc.js'
 import { createHonoApp } from '#dist/server/app.js'
-import { signOut, signUp } from '#dist/web/auth-api.js'
+import { changePassword, signOut, signUp } from '#dist/web/auth-api.js'
 import { testAuthSecret } from './fixtures/session.mts'
 
 
@@ -83,4 +83,33 @@ test('account changes while reading JSON or a download invalidate the body',asyn
     else blob.resolve(new Blob(['private']))
     await assert.rejects(result,/ログイン状態が変わりました/)
   }
+})
+
+test('a settings answer that arrives after sign-out does not sign the page back in',async t=>{
+  const {app,close} = createHonoApp({dbPath:':memory:',authSecret:testAuthSecret})
+  t.after(close)
+  const held = Promise.withResolvers<void>(), release = Promise.withResolvers<void>()
+  let issued: string | null = null
+  setup(t,async (url,init)=>{
+    const headers = new Headers(init?.headers)
+    headers.set('Origin','http://localhost')
+    const response = await app.request(url,{...init,headers})
+    if (String(url).endsWith('/change-password')) {
+      issued = response.headers.get('set-auth-token')
+      held.resolve()
+      await release.promise
+    }
+    return response
+  })
+  await signUp({username:'late-answer',email:'late@example.org',password:'example-password'})
+  const pending = changePassword('example-password','example-password-2',true)
+  await held.promise
+  // The user signs out while the password change is still on its way back.
+  try { await signOut() } finally { session.end() }
+  release.resolve()
+  await assert.rejects(pending,/ログイン状態が変わりました/)
+  assert.equal(session.token(),null,'the late token is not stored')
+  assert.ok(issued,'the change did issue a new token')
+  const status = (await app.request('/api/v2/user',{headers:{Authorization:'Bearer '+issued}})).status
+  assert.equal(status,401,'and that session is signed out on the server')
 })
