@@ -1,0 +1,48 @@
+# main への merge ごとにリリースPRを作成・更新し、リリースPRの merge で tag と GitHub Release を作る（specs/017-release-automation）。
+# リリースPRは Bittern 専用 GitHub App のトークンで作る。GITHUB_TOKEN で作った PR では pr-checks が起動しないため。
+# 停止するとき: gh workflow disable release-please.yml --repo 53able/bittern
+name: release-please
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    # 手動実行を作業ブランチから起動しても、main 以外にはリリースPRを作らない。
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check GitHub App secrets are set
+        env:
+          CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+        run: |
+          missing=""
+          [ -n "$CLIENT_ID" ] || missing="$missing RELEASE_APP_CLIENT_ID"
+          [ -n "$PRIVATE_KEY" ] || missing="$missing RELEASE_APP_PRIVATE_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::GitHub App のトークンを取得できません。secret が未設定です:$missing（docs/release-setup.md）"
+            exit 1
+          fi
+      - name: Get GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

@@ -1,6 +1,6 @@
 # レビュー項目（再発防止）
 
-adversarial-review-gate が毎回確認する、文脈の判断が必要な項目です。機械的に検出できるものは `tests/provenance.test.mjs` が担当します。
+adversarial-review-gate が毎回確認する、文脈の判断が必要な項目です。機械的に検出できるものは `tests/provenance.test.mts` が担当します。
 
 | ID | 確認すること | 由来 | 機械化 |
 | --- | --- | --- | --- |
