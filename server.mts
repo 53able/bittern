@@ -1,10 +1,13 @@
 import type { AddressInfo } from 'node:net'
+import { config } from 'dotenv'
 import { createApp } from '#dist/server/app.js'
 import { AuthSecretError, requireAuthSecret } from '#dist/server/auth-secret.js'
 
 export { createApp }
 
 if (import.meta.main) {
+  // .env in the working directory fills only variables the shell has not set.
+  config({quiet: true})
   let authSecret: string
   try {
     authSecret = requireAuthSecret(process.env)

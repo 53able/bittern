@@ -6,6 +6,7 @@ import { request } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { test, type TestContext } from 'node:test'
 import { createApp } from '../server.mts'
 import { authClient, testAuthSecret, totp } from './fixtures/session.mts'
@@ -49,7 +50,7 @@ function raw(port: number, path: string, init: {method?: string, host?: string, 
 
 test('under NODE_ENV=production no session cookie is sent, and the two-factor step still works', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'bittern-production-'))
-  const child = spawn(process.execPath, ['server.mts'], {cwd: new URL('..', import.meta.url),
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mts', import.meta.url))], {cwd: dir,
     env: {...process.env, NODE_ENV: 'production', PORT: '0', DB_PATH: join(dir, 'db.sqlite'), BETTER_AUTH_SECRET: testAuthSecret}})
   t.after(() => { child.kill(); rmSync(dir, {recursive: true, force: true}) })
   let output = ''
