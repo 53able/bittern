@@ -8,3 +8,4 @@ dist/
 scenarios/
 docs/撮影計画.md
 specs/*/HANDOFF-*.md
+.env

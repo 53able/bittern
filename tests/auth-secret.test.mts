@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 
 // Why: session tokens are stored in plain text and only the HMAC signature keeps a
@@ -10,7 +11,7 @@ import { test } from 'node:test'
 // must therefore come from the environment, never from a file next to the data,
 // and the server must refuse to start without a strong one (specs/019-better-auth).
 
-const root = new URL('..', import.meta.url)
+const server = fileURLToPath(new URL('../server.mts', import.meta.url))
 const strong = 'x'.repeat(32)
 
 function start(secret: string | undefined, dir: string) {
@@ -18,7 +19,8 @@ function start(secret: string | undefined, dir: string) {
   delete env.BETTER_AUTH_SECRET
   delete env.AUTH_SECRET
   if (secret !== undefined) env.BETTER_AUTH_SECRET = secret
-  const child = spawn(process.execPath, ['server.mts'], {cwd: root, env})
+  // cwd is the temp dir so a developer's .env never answers for the test.
+  const child = spawn(process.execPath, [server], {cwd: dir, env})
   let stdout = '', stderr = ''
   child.stdout.on('data', chunk => { stdout += chunk })
   child.stderr.on('data', chunk => { stderr += chunk })
@@ -72,6 +74,24 @@ test('the server starts with a secret of at least 32 characters', async () => {
   } finally {
     run.child.kill()
     await run.exited
+    rmSync(dir, {recursive: true, force: true})
+  }
+})
+
+test('the server reads BETTER_AUTH_SECRET from .env in the working directory', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bittern-secret-'))
+  try {
+    writeFileSync(join(dir, '.env'), `BETTER_AUTH_SECRET=${strong}\n`)
+    const run = start(undefined, dir)
+    const started = await new Promise<boolean>(resolve => {
+      const timer = setTimeout(() => resolve(false), 10000)
+      run.child.stdout.on('data', () => { if (/running at/.test(run.output().stdout)) { clearTimeout(timer); resolve(true) } })
+      run.exited.then(() => { clearTimeout(timer); resolve(false) })
+    })
+    run.child.kill()
+    await run.exited
+    assert.ok(started, `server should start with the secret from .env\n${JSON.stringify(run.output())}`)
+  } finally {
     rmSync(dir, {recursive: true, force: true})
   }
 })

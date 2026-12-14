@@ -37,6 +37,7 @@ Vikunja 本体は AGPL-3.0 で配布されています。
 | --- | --- | --- |
 | ブラウザ用の `dist/web/app.js` に同梱 | react, react-dom, scheduler, zustand, hono（クライアント部分） | MIT |
 | サーバーの実行時依存 | hono, @hono/node-server, zod | MIT |
+| サーバーの実行時依存 | dotenv | BSD-2-Clause |
 | 開発時のみ | typescript | Apache-2.0 |
 | 開発時のみ | esbuild, @types/* | MIT |
 | ブラウザ用の操作部品 | @ui-sdk/core, @ui-sdk/react | Apache-2.0 |

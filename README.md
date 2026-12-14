@@ -6,15 +6,17 @@
 
 Created in [T3 Code](https://t3.codes).
 
-Node.js 24.2 以上が必要です。26.13.1 で検証しました。初回と依存変更時に npm ci で Hono、@hono/node-server、better-auth、Zod、React、React DOM、Zustand、開発用の TypeScript、型定義、esbuildを入れます。
+Node.js 24.2 以上が必要です。26.13.1 で検証しました。初回と依存変更時に npm ci で Hono、@hono/node-server、better-auth、dotenv、Zod、React、React DOM、Zustand、開発用の TypeScript、型定義、esbuildを入れます。
 
 ```sh
 npm ci
-# 初回だけ生成し、.data/ の外（パスワード管理ツールなど）に控えます
-node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
-export BETTER_AUTH_SECRET='<生成した値>'
+# 初回だけ生成し、.data/ の外（パスワード管理ツールなど）にも控えます
+echo "BETTER_AUTH_SECRET=$(node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))")" > .env
+chmod 600 .env
 npm start
 ```
+
+`npm start` は作業ディレクトリの `.env` を読みます（dotenv）。シェルで設定済みの変数が優先され、`.env` はその不足分だけを補います。`.env` は Git の管理外です。`export BETTER_AUTH_SECRET=...` で渡す方法も引き続き使えます。`.env` を消すと値も失われるため、別の場所にも控えてください。
 
 起動には環境変数 `BETTER_AUTH_SECRET`（32文字以上）が必要です。未設定か短い場合は、DB を開かずに終了コード1で止まります。トークンの署名と、二要素認証の秘密鍵・バックアップコードの暗号化に使うため、毎回同じ値で起動してください。値を変えると全員がログアウトされ、二要素認証を有効にしたアカウントは確認コードでもバックアップコードでもログインできなくなります。その場合は Bittern を止めて `node scripts/reset-two-factor.mts <ユーザー名>` を実行すると、そのアカウントの二要素認証が外れ、パスワードだけでログインできるようになります（`DB_PATH` で DB を指定できます）。値はファイルには保存しません。
 
