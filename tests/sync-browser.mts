@@ -168,9 +168,15 @@ try {
   const {tabs} = await browser('tab', 'list')
   const allTab = tabs.find((tab: {active: boolean}) => tab.active).tabId
   await login(owner)
+  // A network failure while the new tab reads the user says nothing about the token: it stays.
+  await browser('network', 'route', '**/api/v2/user', '--abort')
   await browser('tab', 'new', '--label', 'restored', origin)
+  await browser('wait', '--fn', '!document.querySelector("#auth").hidden', '--timeout', '5000')
+  assert.ok(await evaluate('localStorage.getItem("token")'), 'the shared token survives a network failure')
+  await browser('network', 'unroute', '**/api/v2/user')
+  await browser('reload')
   await browser('wait', list + ' .task', '--timeout', '5000')
-  console.log('PASS a newly opened tab starts with the last sign-in')
+  console.log('PASS a newly opened tab starts with the last sign-in, also after a network failure')
   await browser('tab', 'close', 'restored')
   await browser('tab', allTab)
   // This tab signs in on its own instead of taking over the last sign-in.

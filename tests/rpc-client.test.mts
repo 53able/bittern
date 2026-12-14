@@ -8,9 +8,9 @@ import { SessionExpired, changePassword, listSessions, signOut, signUp } from '#
 import { testAuthSecret } from './fixtures/session.mts'
 
 
-function mockStorage(t: TestContext, name: 'sessionStorage' | 'localStorage') {
+/** Installs storage as sessionStorage or localStorage. Passing a tab's earlier storage switches back to that tab. */
+function mockStorage(t: TestContext, name: 'sessionStorage' | 'localStorage', storage = new Map<string, string>()) {
   const previous = Object.getOwnPropertyDescriptor(globalThis,name)
-  const storage = new Map<string, string>()
   Object.defineProperty(globalThis,name,{configurable:true,value:{
     setItem:(key: string,value: string)=>storage.set(key,value), getItem:(key: string)=>storage.get(key)??null, removeItem:(key: string)=>storage.delete(key),
   }})
@@ -32,7 +32,7 @@ function setup(t: TestContext, send: (url: string | URL | Request, init?: Reques
 
 test('a new tab starts with the last sign-in, and each tab keeps its own account',t=>{
   const shared = mockStorage(t,'localStorage')
-  const openTab = () => { mockStorage(t,'sessionStorage'); session.restore() }
+  const openTab = () => { const own = mockStorage(t,'sessionStorage'); session.restore(); return own }
   openTab()
   assert.equal(session.token(),null)
   session.start('owner')
@@ -45,14 +45,66 @@ test('a new tab starts with the last sign-in, and each tab keeps its own account
   sessionStorage.setItem('token','owner')
   session.end()
   assert.equal(shared.get('token'),'other')
-  // A tab that signed out does not take over another tab's sign-in.
-  session.restore()
   openTab()
-  assert.equal(session.token(),'other')
   session.end()
   assert.equal(shared.has('token'),false)
   openTab()
   assert.equal(session.token(),null)
+})
+
+test('a tab that signed out does not take over another tab\'s sign-in when reloaded',t=>{
+  mockStorage(t,'localStorage')
+  const first = mockStorage(t,'sessionStorage')
+  session.start('owner')
+  mockStorage(t,'sessionStorage')
+  session.start('other')
+  // Back in the first tab: sign out, then reload it (sessionStorage survives a reload).
+  mockStorage(t,'sessionStorage',first)
+  session.end()
+  session.restore()
+  assert.equal(session.token(),null)
+  // Signing in again clears the mark.
+  session.start('owner')
+  session.restore()
+  assert.equal(session.token(),'owner')
+})
+
+test('a renewed token replaces the shared one only when it was this session\'s',t=>{
+  const shared = mockStorage(t,'localStorage')
+  const first = mockStorage(t,'sessionStorage')
+  session.start('owner')
+  session.renew('owner-renewed')
+  assert.equal(shared.get('token'),'owner-renewed')
+  mockStorage(t,'sessionStorage')
+  session.start('other')
+  // A password change in the first tab after another tab signed in.
+  mockStorage(t,'sessionStorage',first)
+  session.renew('owner-again')
+  assert.equal(session.token(),'owner-again')
+  assert.equal(shared.get('token'),'other')
+})
+
+test('a failed write never leaves an earlier account for new tabs, and an unremovable one is reported',t=>{
+  const shared = mockStorage(t,'localStorage')
+  mockStorage(t,'sessionStorage')
+  const stale: string[] = []
+  session.watch(()=>stale.push('stale'))
+  t.after(()=>session.watch(()=>{}))
+  session.start('owner')
+  const storage = globalThis.localStorage
+  t.mock.method(storage,'setItem',()=>{ throw Error('QuotaExceededError') })
+  session.start('other')
+  assert.equal(shared.has('token'),false,'the earlier account is not left to new tabs')
+  assert.deepEqual(stale,[])
+  shared.set('token','other')
+  t.mock.method(storage,'removeItem',()=>{ throw Error('SecurityError') })
+  session.end()
+  assert.deepEqual(stale,['stale'])
+  // Without localStorage at all there is nothing to leave behind.
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){ throw Error('SecurityError') }})
+  session.start('third')
+  session.end()
+  assert.deepEqual(stale,['stale'])
 })
 
 test('hc uses real v2 paths, unchanged 304 and bodyless deletes without duplicate notifications',async t=>{

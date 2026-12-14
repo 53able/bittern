@@ -35,7 +35,9 @@ function Login({onLogin,notify}: {onLogin:(user:User)=>void,notify:Notify}) {
   const api = createApi(()=>session.end(),()=>{})
   async function loadUser() {
     try { onLogin(await api.user()) }
-    catch (error) { session.end(); notify(errorMessage(error)); setBusy(false) }
+    // A 401 already ended the session (createApi). Other failures, such as the network or a 5xx,
+    // say nothing about the token, so it stays and reloading the tab tries it again.
+    catch (error) { notify(errorMessage(error)); setBusy(false) }
   }
   useEffect(()=>{ if (session.token()) void loadUser() },[])
   function restart() { setSecondFactor(false); setBackup(false) }
@@ -231,6 +233,9 @@ function Workspace({user,signOut,notify,notice,warn}: {
   </GlassReady.Provider>
 }
 
+const staleWarning = '新しいタブに引き継ぐログイン情報を更新できませんでした。新しいタブが前のアカウントで開くことがあります。' +
+  'ブラウザの設定で、このサイトのデータを削除してください。'
+
 const signOutWarning = 'この端末からはログアウトしましたが、サーバーでセッションを終了できませんでした。' +
   '次にログインしたら「アカウント設定」の「ログイン中の端末」で、残ったセッションをログアウトしてください。'
 
@@ -245,6 +250,7 @@ function App() {
   },[])
   // Unlike notices, a warning stays across sign-in until the user closes it.
   const [warning,setWarning] = useState('')
+  useEffect(()=>session.watch(()=>setWarning(staleWarning)),[])
   const signOut = useCallback(()=>{
     session.end()
     setUser(undefined)
