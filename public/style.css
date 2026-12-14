@@ -445,14 +445,12 @@ dialog::backdrop { background: #173c2d60; }
 #sessions small { color: var(--muted); overflow-wrap: anywhere; }
 #sessions .revoke { justify-self: start; }
 #backup-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.3rem 1rem; margin: 0; }
+/* In normal flow above the page: fixed, it covered the sign-in form on narrow screens. */
 #sign-out-warning {
-  position: fixed;
-  z-index: 2;
-  bottom: 1rem;
-  left: 1rem;
   display: grid;
   gap: 0.6rem;
-  max-width: min(26rem, calc(100vw - 2rem));
+  max-width: 60rem;
+  margin: 0.75rem auto 0;
   padding: 0.8rem 1.1rem;
   background: #fbf1df;
   color: #5c3a06;

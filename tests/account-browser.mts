@@ -56,6 +56,16 @@ async function checkLoadingLock() {
   await evaluate('(window.releaseList(), true)')
   await until(`!document.querySelector('#password-form .primary').disabled`)
 }
+/** Selectors whose box overlaps the sign-out warning. */
+async function coveredByWarning(selectors: string[]) {
+  return await evaluate(`(() => {
+    const warning = document.querySelector('#sign-out-warning').getBoundingClientRect()
+    return ${JSON.stringify(selectors)}.filter(selector => {
+      const box = document.querySelector(selector).getBoundingClientRect()
+      return box.left < warning.right && warning.left < box.right && box.top < warning.bottom && warning.top < box.bottom
+    })
+  })()`) as string[]
+}
 async function notice(message: string) {
   await until(`[...document.querySelectorAll('#notice')].some(n => n.textContent === ${JSON.stringify(message)})`)
 }
@@ -157,14 +167,22 @@ try {
   await auth.signOut(offlineToken)
   console.log('PASS failed server sign-out clears the local token and leaves a warning that stays until closed')
   await browser('wait', '#login [name=username]')
+  // The warning covers none of the sign-in controls, on phones as on desktops.
+  for (const [width, height] of [['320', '568'], ['390', '844'], ['1280', '844']]) {
+    await browser('set', 'viewport', width, height)
+    assert.deepEqual(await coveredByWarning(['#login [name=username]', '#login [name=password]', '#login .primary', '#switch']), [],
+      `${width}px: the warning covers sign-in controls`)
+  }
   await signInFromPage(newPassword)
   await browser('wait', '#code')
-  assert.equal(await evaluate(`Boolean(document.querySelector('#sign-out-warning'))`), true, 'kept across sign-in')
-  await browser('click', '#dismiss-warning')
-  assert.equal(await evaluate(`Boolean(document.querySelector('#sign-out-warning'))`), false)
   await browser('fill', '#code', totp(uri))
   await browser('click', '#login .primary')
   await until(`${text('#account')} === ${JSON.stringify(username)}`)
+  // Still shown once signed in, next to the controls it points to.
+  assert.equal(await evaluate(`Boolean(document.querySelector('#sign-out-warning'))`), true, 'kept after signing in')
+  assert.deepEqual(await coveredByWarning(['#account-settings', '#logout']), [])
+  await browser('click', '#dismiss-warning')
+  assert.equal(await evaluate(`Boolean(document.querySelector('#sign-out-warning'))`), false)
   console.log('PASS a mistyped enrolment code keeps the session, and two-factor turned on asks for a code at the next sign-in')
 
   await openSettings()

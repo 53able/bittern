@@ -252,9 +252,9 @@ function App() {
   },[])
   const banner = warning && <div id="sign-out-warning" role="alert"><p>{warning}</p>
     <button type="button" id="dismiss-warning" onClick={()=>setWarning('')}>閉じる</button></div>
-  return <>{user ? <Workspace key={user.id} {...{user,signOut,notify,notice}} warn={setWarning}/> :
-    <><Login onLogin={setUser} notify={notify}/><div id="notice" role="alert" hidden={!notice}>{notice}</div></>}
-    {banner}</>
+  // The warning sits above the page in normal flow, so it never covers a control.
+  return <>{banner}{user ? <Workspace key={user.id} {...{user,signOut,notify,notice}} warn={setWarning}/> :
+    <><Login onLogin={setUser} notify={notify}/><div id="notice" role="alert" hidden={!notice}>{notice}</div></>}</>
 }
 
 createRoot(document.getElementById('root')!).render(<App/>)
