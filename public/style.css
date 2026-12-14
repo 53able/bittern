@@ -445,6 +445,23 @@ dialog::backdrop { background: #173c2d60; }
 #sessions small { color: var(--muted); overflow-wrap: anywhere; }
 #sessions .revoke { justify-self: start; }
 #backup-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.3rem 1rem; margin: 0; }
+#sign-out-warning {
+  position: fixed;
+  z-index: 2;
+  bottom: 1rem;
+  left: 1rem;
+  display: grid;
+  gap: 0.6rem;
+  max-width: min(26rem, calc(100vw - 2rem));
+  padding: 0.8rem 1.1rem;
+  background: #fbf1df;
+  color: #5c3a06;
+  border: 1px solid #b07a24;
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+#sign-out-warning p { margin: 0; }
+#sign-out-warning button { justify-self: start; }
 #notice {
   position: fixed;
   z-index: 2;

@@ -84,8 +84,8 @@ function Login({onLogin,notify}: {onLogin:(user:User)=>void,notify:Notify}) {
   </section></GlassReady.Provider>
 }
 
-function Workspace({user,signOut,notify,notice}: {
-  user:User,signOut:()=>void,notify:Notify,notice:string
+function Workspace({user,signOut,notify,notice,warn}: {
+  user:User,signOut:()=>void,notify:Notify,notice:string,warn:Notify
 }) {
   const {store,api,refresh,refreshTask,refreshInbox,focus,state,comparison,decide,showNext} =
     useWorkspace(user,signOut,notify)
@@ -179,7 +179,8 @@ function Workspace({user,signOut,notify,notice}: {
     const revocation = revokeSession()
     signOut()
     try { await revocation }
-    catch { notify('この端末からログアウトしましたが、サーバーでセッションを終了できませんでした。') }
+    // The only sign that a session is still open on the server, so it stays until dismissed.
+    catch { warn(signOutWarning) }
   }
   const alert = <div id="notice" role="alert" hidden={!notice}>{notice}</div>
   return <GlassReady.Provider value={animateGlass}>
@@ -230,6 +231,9 @@ function Workspace({user,signOut,notify,notice}: {
   </GlassReady.Provider>
 }
 
+const signOutWarning = 'この端末からはログアウトしましたが、サーバーでセッションを終了できませんでした。' +
+  '次にログインしたら「アカウント設定」の「ログイン中の端末」で、残ったセッションをログアウトしてください。'
+
 function App() {
   const [user,setUser] = useState<User>()
   const [notice,setNotice] = useState('')
@@ -239,13 +243,18 @@ function App() {
     clearTimeout(timer.current)
     timer.current = window.setTimeout(()=>setNotice(''),4000)
   },[])
+  // Unlike notices, a warning stays across sign-in until the user closes it.
+  const [warning,setWarning] = useState('')
   const signOut = useCallback(()=>{
     session.end()
     setUser(undefined)
     setNotice('')
   },[])
-  return user ? <Workspace key={user.id} {...{user,signOut,notify,notice}}/> :
-    <><Login onLogin={setUser} notify={notify}/><div id="notice" role="alert" hidden={!notice}>{notice}</div></>
+  const banner = warning && <div id="sign-out-warning" role="alert"><p>{warning}</p>
+    <button type="button" id="dismiss-warning" onClick={()=>setWarning('')}>閉じる</button></div>
+  return <>{user ? <Workspace key={user.id} {...{user,signOut,notify,notice}} warn={setWarning}/> :
+    <><Login onLogin={setUser} notify={notify}/><div id="notice" role="alert" hidden={!notice}>{notice}</div></>}
+    {banner}</>
 }
 
 createRoot(document.getElementById('root')!).render(<App/>)
