@@ -7,11 +7,13 @@ import type { Page } from './models.js'
 const signedOut = 'signed-out'
 let onStale: (() => void) | undefined
 
-/** Changes the shared token. If that fails, it is removed; if that fails too, onStale reports it. */
+/**
+ * Changes the shared token. If that fails, it is removed; if that fails too, or localStorage
+ * cannot be reached (it may come back later with an earlier account's token), onStale reports it.
+ */
 function share(change: (shared: Storage) => void) {
   let shared: Storage
-  // Without localStorage nothing is shared, so nothing stale can be taken over either.
-  try { shared = localStorage } catch { return }
+  try { shared = localStorage } catch { onStale?.(); return }
   try { change(shared) } catch {
     try { shared.removeItem('token') } catch { onStale?.() }
   }
@@ -35,7 +37,8 @@ export const session = {
   end() {
     const token = sessionStorage.getItem('token')
     sessionStorage.removeItem('token')
-    sessionStorage.setItem(signedOut, '1')
+    // Without the mark a reload may take over the last sign-in, but signing out must go on.
+    try { sessionStorage.setItem(signedOut, '1') } catch { /* see above */ }
     // A later sign-in from another tab stays for the next new tab.
     if (token) share(shared => { if (shared.getItem('token') === token) shared.removeItem('token') })
   },

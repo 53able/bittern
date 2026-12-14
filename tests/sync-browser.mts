@@ -177,6 +177,15 @@ try {
   await browser('reload')
   await browser('wait', list + ' .task', '--timeout', '5000')
   console.log('PASS a newly opened tab starts with the last sign-in, also after a network failure')
+  // A failed first read of the workspace keeps the session too.
+  await browser('network', 'route', '**/api/v2/projects*', '--abort')
+  await browser('reload')
+  await browser('wait', '--fn', '!!document.querySelector("#workspace") && !document.querySelector("#notice").hidden', '--timeout', '5000')
+  assert.ok(await evaluate('sessionStorage.getItem("token") && localStorage.getItem("token")'), 'the tokens survive a failed workspace read')
+  await browser('network', 'unroute', '**/api/v2/projects*')
+  await browser('reload')
+  await browser('wait', list + ' .task', '--timeout', '5000')
+  console.log('PASS a failed workspace read keeps the session, and reloading reads it again')
   await browser('tab', 'close', 'restored')
   await browser('tab', allTab)
   // This tab signs in on its own instead of taking over the last sign-in.

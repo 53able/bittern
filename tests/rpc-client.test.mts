@@ -100,11 +100,20 @@ test('a failed write never leaves an earlier account for new tabs, and an unremo
   t.mock.method(storage,'removeItem',()=>{ throw Error('SecurityError') })
   session.end()
   assert.deepEqual(stale,['stale'])
-  // Without localStorage at all there is nothing to leave behind.
+  // An unreachable localStorage may still hold an earlier account's token when it comes back.
   Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){ throw Error('SecurityError') }})
   session.start('third')
+  assert.deepEqual(stale,['stale','stale'])
+})
+
+test('signing out goes on when the signed-out mark cannot be kept',t=>{
+  const shared = mockStorage(t,'localStorage')
+  const tab = mockStorage(t,'sessionStorage')
+  session.start('owner')
+  t.mock.method(globalThis.sessionStorage,'setItem',()=>{ throw Error('QuotaExceededError') })
   session.end()
-  assert.deepEqual(stale,['stale'])
+  assert.equal(tab.has('token'),false)
+  assert.equal(shared.has('token'),false)
 })
 
 test('hc uses real v2 paths, unchanged 304 and bodyless deletes without duplicate notifications',async t=>{

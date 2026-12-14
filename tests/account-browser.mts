@@ -153,11 +153,18 @@ try {
     const send = window.fetch
     window.fetch = (url, init) => String(url).endsWith('/sign-out') ? Promise.reject(new TypeError('offline')) : send(url, init)
     window.restoreFetch = () => { window.fetch = send }
+    // localStorage is unreachable too: the shared token cannot be checked or removed.
+    const storage = Object.getOwnPropertyDescriptor(window, 'localStorage')
+    Object.defineProperty(window, 'localStorage', {configurable: true, get() { throw new DOMException('denied', 'SecurityError') }})
+    window.restoreStorage = () => Object.defineProperty(window, 'localStorage', storage)
     return true
   })()`)
   await browser('click', '#logout')
   await browser('wait', '#sign-out-warning')
+  // Both failures stay on screen: the later one does not replace the earlier one.
+  assert.match(await evaluate(text('#sign-out-warning')) as string, /新しいタブに引き継ぐログイン情報を更新できませんでした/)
   assert.match(await evaluate(text('#sign-out-warning')) as string, /サーバーでセッションを終了できませんでした.*ログイン中の端末/)
+  await evaluate('(window.restoreStorage(), true)')
   assert.equal(await pageToken(), null)
   assert.equal(await userStatus(offlineToken), 200)
   await evaluate('(window.restoreFetch(), true)')
@@ -165,7 +172,7 @@ try {
   await new Promise(resolve => setTimeout(resolve, 4500))
   assert.equal(await evaluate(`Boolean(document.querySelector('#sign-out-warning'))`), true, 'still shown after 4 s')
   await auth.signOut(offlineToken)
-  console.log('PASS failed server sign-out clears the local token and leaves a warning that stays until closed')
+  console.log('PASS failed server sign-out and an unreachable localStorage clear the local token and leave both warnings until closed')
   await browser('wait', '#login [name=username]')
   // The warning covers none of the sign-in controls, on phones as on desktops.
   for (const [width, height] of [['320', '568'], ['390', '844'], ['1280', '844']]) {
