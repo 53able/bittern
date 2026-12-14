@@ -115,7 +115,7 @@ async function settingsRequest(path: string, body: unknown) {
     if (result.token) await authRequest('/sign-out', {}, result.token).catch(() => undefined)
     throw changedSession()
   }
-  if (result.token) session.start(result.token)
+  if (result.token) session.renew(result.token)
   return result
 }
 

@@ -168,8 +168,32 @@ try {
   const {tabs} = await browser('tab', 'list')
   const allTab = tabs.find((tab: {active: boolean}) => tab.active).tabId
   await login(owner)
+  // A network failure while the new tab reads the user says nothing about the token: it stays.
+  await browser('network', 'route', '**/api/v2/user', '--abort')
+  await browser('tab', 'new', '--label', 'restored', origin)
+  await browser('wait', '--fn', '!document.querySelector("#auth").hidden', '--timeout', '5000')
+  assert.ok(await evaluate('localStorage.getItem("token")'), 'the shared token survives a network failure')
+  await browser('network', 'unroute', '**/api/v2/user')
+  await browser('reload')
+  await browser('wait', list + ' .task', '--timeout', '5000')
+  console.log('PASS a newly opened tab starts with the last sign-in, also after a network failure')
+  // A failed first read of the workspace keeps the session too.
+  await browser('network', 'route', '**/api/v2/projects*', '--abort')
+  await browser('reload')
+  await browser('wait', '--fn', '!!document.querySelector("#workspace") && !document.querySelector("#notice").hidden', '--timeout', '5000')
+  assert.ok(await evaluate('sessionStorage.getItem("token") && localStorage.getItem("token")'), 'the tokens survive a failed workspace read')
+  await browser('network', 'unroute', '**/api/v2/projects*')
+  await browser('reload')
+  await browser('wait', list + ' .task', '--timeout', '5000')
+  console.log('PASS a failed workspace read keeps the session, and reloading reads it again')
+  await browser('tab', 'close', 'restored')
+  await browser('tab', allTab)
+  // This tab signs in on its own instead of taking over the last sign-in.
+  await evaluate('localStorage.removeItem("token")')
   await browser('tab', 'new', '--label', 'other-account', origin)
   await login(other)
+  // This tab signs in on its own instead of taking over the last sign-in.
+  await evaluate('localStorage.removeItem("token")')
   await browser('tab', 'new', '--label', 'project-list', origin)
   await login(owner)
   await browser('click', '[data-page="' + project.id + '"]')
@@ -291,6 +315,8 @@ try {
     () => browser('click', '#editor .actions .danger'))
 
   await evaluate('localStorage.setItem("bittern-tab-sync", "off")')
+  // This tab signs in on its own instead of taking over the last sign-in.
+  await evaluate('localStorage.removeItem("token")')
   await browser('tab', 'new', '--label', 'manual-list', origin)
   await login(owner)
   const manualSelector = '[data-task="' + manualTask.id + '"]'

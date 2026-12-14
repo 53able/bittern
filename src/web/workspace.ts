@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createApi, type ApiClient } from './api.js'
+import { createApi, session, type ApiClient } from './api.js'
 import { subscribeToChanges } from './browser-sync.js'
 import { errorMessage } from './errors.js'
 import { startFocus, type FocusState } from './focus.js'
@@ -79,8 +79,10 @@ export function useWorkspace(user: User, signOut: () => void, notify: (message: 
       },
     })
     let active = true
+    // A 401 already signed out (createApi). Other failures keep the session: reloading tries again.
     void refresh().catch(error=>{
-      if (active) { signOut(); notify(errorMessage(error)) }
+      if (!active) return
+      notify(session.token() ? '読み込めませんでした。再読み込みしてください（' + errorMessage(error) + '）' : errorMessage(error))
     })
     return ()=>{
       active = false

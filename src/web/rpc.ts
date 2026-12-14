@@ -2,10 +2,56 @@ import { hc } from 'hono/client'
 import type { ApiType } from '#server/app.js'
 import type { Page } from './models.js'
 
+// Each tab keeps its own account in sessionStorage. localStorage holds the last sign-in,
+// so a newly opened tab starts with it instead of asking to sign in again.
+const signedOut = 'signed-out'
+let onStale: (() => void) | undefined
+
+/**
+ * Changes the shared token. If that fails, it is removed; if that fails too, or localStorage
+ * cannot be reached (it may come back later with an earlier account's token), onStale reports it.
+ */
+function share(change: (shared: Storage) => void) {
+  let shared: Storage
+  try { shared = localStorage } catch { onStale?.(); return }
+  try { change(shared) } catch {
+    try { shared.removeItem('token') } catch { onStale?.() }
+  }
+}
+
 export const session = {
   token: () => sessionStorage.getItem('token'),
-  start: (token: string) => sessionStorage.setItem('token', token),
-  end: () => sessionStorage.removeItem('token'),
+  /** A new sign-in: tabs opened from now on take it over. */
+  start(token: string) {
+    sessionStorage.removeItem(signedOut)
+    sessionStorage.setItem('token', token)
+    share(shared => shared.setItem('token', token))
+  },
+  /** The same session under a new token. A later sign-in from another tab stays shared. */
+  renew(token: string) {
+    const previous = sessionStorage.getItem('token')
+    sessionStorage.setItem('token', token)
+    share(shared => { if (shared.getItem('token') === previous) shared.setItem('token', token) })
+  },
+  /** Signed out, or the server rejected the token. Reloading this tab then asks to sign in. */
+  end() {
+    const token = sessionStorage.getItem('token')
+    sessionStorage.removeItem('token')
+    // Without the mark a reload may take over the last sign-in, but signing out must go on.
+    try { sessionStorage.setItem(signedOut, '1') } catch { /* see above */ }
+    // A later sign-in from another tab stays for the next new tab.
+    if (token) share(shared => { if (shared.getItem('token') === token) shared.removeItem('token') })
+  },
+  /** Called once when the page loads: only a tab that never signed in or out takes over the last sign-in. */
+  restore() {
+    try {
+      if (sessionStorage.getItem('token') || sessionStorage.getItem(signedOut)) return
+      const token = localStorage.getItem('token')
+      if (token) sessionStorage.setItem('token', token)
+    } catch { /* Without storage, the tab asks to sign in as before. */ }
+  },
+  /** Called when a token of an earlier sign-in may remain for new tabs. */
+  watch(listener: () => void) { onStale = listener },
 }
 
 function responseError(data: unknown) {

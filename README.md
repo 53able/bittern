@@ -93,7 +93,7 @@ npm start
 
 [Projects](https://vikunja.io/help/projects/)、[Tasks](https://vikunja.io/help/tasks/)、[Views](https://vikunja.io/help/views/)、[公開 API v2](https://vikunja.io/docs/api-v2/) と、隔離した公式配布版の HTTP 応答を使いました。上流の実装ソースは参照していません。[境界台帳](docs/boundaries.md) と [基本操作15件](docs/oracle.json)、[追加操作36件](docs/compat-v2.json)、[繰り返しとリマインダー25件](docs/schedule-v2.json) に対象を記載しています。
 
-API は /api/v2 以下の user、projects、projects/{id}/tasks、tasks に加え、views、buckets、comments、labels、relations、attachments、notifications の一部に対応します。アカウントの登録・ログイン・ログアウトは /api/auth に移しました（認証の節）。トークンはタブの sessionStorage に保存します。公式クライアントとの接続互換性は未検証です。status と tags は独自項目です。共有・チーム権限、外部通知、別端末同期、公式の JWT 更新手順は未実装です。フィルターは一部の比較、論理式、日付に対応し、関連データの条件やタイムゾーン指定には未対応です。JSON Patch、エラー本文、日時の未設定値にも差があります。ローカル専用で、Vikunja の既存環境からの移行や外部公開を想定していません。
+API は /api/v2 以下の user、projects、projects/{id}/tasks、tasks に加え、views、buckets、comments、labels、relations、attachments、notifications の一部に対応します。アカウントの登録・ログイン・ログアウトは /api/auth に移しました（認証の節）。トークンはタブの sessionStorage に保存し、最後にログインしたトークンを localStorage にも保存します。新しく開いたタブはそのトークンでログイン済みになり、開いているタブはそれぞれのアカウントを保ちます。ログアウトしたタブは、再読み込みしてもログイン画面のままです。保存領域を更新できず前のトークンが残った場合は、閉じるまで残る警告を表示します。ブラウザを閉じてもトークンは残るため、共用の端末ではログアウトしてください。公式クライアントとの接続互換性は未検証です。status と tags は独自項目です。共有・チーム権限、外部通知、別端末同期、公式の JWT 更新手順は未実装です。フィルターは一部の比較、論理式、日付に対応し、関連データの条件やタイムゾーン指定には未対応です。JSON Patch、エラー本文、日時の未設定値にも差があります。ローカル専用で、Vikunja の既存環境からの移行や外部公開を想定していません。
 
 ### タブ間の同期
 

@@ -35,7 +35,9 @@ function Login({onLogin,notify}: {onLogin:(user:User)=>void,notify:Notify}) {
   const api = createApi(()=>session.end(),()=>{})
   async function loadUser() {
     try { onLogin(await api.user()) }
-    catch (error) { session.end(); notify(errorMessage(error)); setBusy(false) }
+    // A 401 already ended the session (createApi). Other failures, such as the network or a 5xx,
+    // say nothing about the token, so it stays and reloading the tab tries it again.
+    catch (error) { notify(errorMessage(error)); setBusy(false) }
   }
   useEffect(()=>{ if (session.token()) void loadUser() },[])
   function restart() { setSecondFactor(false); setBackup(false) }
@@ -231,7 +233,10 @@ function Workspace({user,signOut,notify,notice,warn}: {
   </GlassReady.Provider>
 }
 
-const signOutWarning = 'この端末からはログアウトしましたが、サーバーでセッションを終了できませんでした。' +
+const staleWarning = '新しいタブに引き継ぐログイン情報を更新できませんでした。新しいタブが前のアカウントで開くことがあります。' +
+  'ブラウザの設定で、このサイトのデータを削除してください。'
+
+const signOutWarning = 'この画面からはログアウトしましたが、サーバーでセッションを終了できませんでした。' +
   '次にログインしたら「アカウント設定」の「ログイン中の端末」で、残ったセッションをログアウトしてください。'
 
 function App() {
@@ -243,18 +248,21 @@ function App() {
     clearTimeout(timer.current)
     timer.current = window.setTimeout(()=>setNotice(''),4000)
   },[])
-  // Unlike notices, a warning stays across sign-in until the user closes it.
-  const [warning,setWarning] = useState('')
+  // Unlike notices, warnings stay across sign-in until the user closes them. A later one never hides an earlier one.
+  const [warnings,setWarnings] = useState<string[]>([])
+  const warn = useCallback((message:string)=>setWarnings(list=>list.includes(message) ? list : [...list,message]),[])
+  useEffect(()=>session.watch(()=>warn(staleWarning)),[warn])
   const signOut = useCallback(()=>{
     session.end()
     setUser(undefined)
     setNotice('')
   },[])
-  const banner = warning && <div id="sign-out-warning" role="alert"><p>{warning}</p>
-    <button type="button" id="dismiss-warning" onClick={()=>setWarning('')}>閉じる</button></div>
+  const banner = warnings.length > 0 && <div id="sign-out-warning" role="alert">{warnings.map(message=><p key={message}>{message}</p>)}
+    <button type="button" id="dismiss-warning" onClick={()=>setWarnings([])}>閉じる</button></div>
   // The warning sits above the page in normal flow, so it never covers a control.
-  return <>{banner}{user ? <Workspace key={user.id} {...{user,signOut,notify,notice}} warn={setWarning}/> :
+  return <>{banner}{user ? <Workspace key={user.id} {...{user,signOut,notify,notice}} warn={warn}/> :
     <><Login onLogin={setUser} notify={notify}/><div id="notice" role="alert" hidden={!notice}>{notice}</div></>}</>
 }
 
+session.restore()
 createRoot(document.getElementById('root')!).render(<App/>)

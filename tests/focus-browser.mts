@@ -91,6 +91,8 @@ try {
   const {tabs} = await browser('tab', 'list')
   const first = tabs.find((tab: {active: boolean}) => tab.active).tabId
   await login(owner)
+  // This tab signs in on its own instead of taking over the last sign-in.
+  await evaluate('localStorage.removeItem("token")')
   await browser('tab', 'new', '--label', 'focus-project', origin)
   await login(owner)
   await click('[data-page="' + project.id + '"]')

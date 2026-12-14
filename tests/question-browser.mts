@@ -199,6 +199,8 @@ try {
   console.log('PASS interruption, release and re-login preserve the question, and accounts stay isolated')
 
   const second = 'question-secondary'
+  // This tab signs in on its own instead of taking over the last sign-in.
+  await evalInTab('localStorage.removeItem("token")')
   await browser('tab', 'new', '--label', second, origin)
   await login(owner)
   await click('#focusResume')
