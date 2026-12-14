@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -74,4 +74,34 @@ test('the reset script refuses an unknown account and leaves the database alone'
     (error: {code: number, stderr: string}) => error.code === 1 && /No account named "absent"/.test(error.stderr))
   await assert.rejects(run(process.execPath, ['scripts/reset-two-factor.mts'], {env: {...process.env, DB_PATH: dbPath}}),
     (error: {code: number}) => error.code === 2)
+})
+
+test('the rotate script replaces only the secret line, never prints it, and lists two-factor accounts', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'bittern-rotate-'))
+  t.after(() => rmSync(dir, {recursive: true, force: true}))
+  const dbPath = join(dir, 'db.sqlite')
+  const envPath = join(dir, '.env')
+  const app = await serve(t, dbPath, randomBytes(32).toString('base64url'))
+  const token = await app.auth.signUp({username: 'guarded', password})
+  const {totpURI} = (await app.auth.call('/two-factor/enable', {password}, token)).data as {totpURI: string}
+  assert.equal((await app.auth.call('/two-factor/verify-totp', {code: totp(totpURI)}, token)).status, 200)
+  await app.auth.signUp({username: 'plain', password})
+  await app.close()
+
+  const old = 'BETTER_AUTH_SECRET=' + 'x'.repeat(40)
+  writeFileSync(envPath, `PORT=5000\n${old}\nDB_PATH=elsewhere\n`)
+  const {stdout} = await run(process.execPath, ['scripts/rotate-secret.mts'], {env: {...process.env, ENV_PATH: envPath, DB_PATH: dbPath}})
+  const lines = readFileSync(envPath, 'utf8').split('\n')
+  assert.equal(lines[0], 'PORT=5000')
+  assert.equal(lines[2], 'DB_PATH=elsewhere')
+  const secret = lines[1].replace('BETTER_AUTH_SECRET=', '')
+  assert.ok(lines[1].startsWith('BETTER_AUTH_SECRET=') && lines[1] !== old && secret.length >= 32)
+  assert.ok(!stdout.includes(secret), 'the new value is not printed')
+  assert.match(stdout, /reset-two-factor\.mts "guarded"/)
+  assert.doesNotMatch(stdout, /"plain"/)
+  assert.equal(statSync(envPath).mode & 0o777, 0o600)
+
+  rmSync(envPath)
+  await run(process.execPath, ['scripts/rotate-secret.mts'], {env: {...process.env, ENV_PATH: envPath, DB_PATH: join(dir, 'missing.sqlite')}})
+  assert.match(readFileSync(envPath, 'utf8'), /^BETTER_AUTH_SECRET=[\w-]{43}\n$/)
 })
