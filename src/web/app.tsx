@@ -257,4 +257,5 @@ function App() {
     <><Login onLogin={setUser} notify={notify}/><div id="notice" role="alert" hidden={!notice}>{notice}</div></>}</>
 }
 
+session.restore()
 createRoot(document.getElementById('root')!).render(<App/>)

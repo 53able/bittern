@@ -168,8 +168,17 @@ try {
   const {tabs} = await browser('tab', 'list')
   const allTab = tabs.find((tab: {active: boolean}) => tab.active).tabId
   await login(owner)
+  await browser('tab', 'new', '--label', 'restored', origin)
+  await browser('wait', list + ' .task', '--timeout', '5000')
+  console.log('PASS a newly opened tab starts with the last sign-in')
+  await browser('tab', 'close', 'restored')
+  await browser('tab', allTab)
+  // This tab signs in on its own instead of taking over the last sign-in.
+  await evaluate('localStorage.removeItem("token")')
   await browser('tab', 'new', '--label', 'other-account', origin)
   await login(other)
+  // This tab signs in on its own instead of taking over the last sign-in.
+  await evaluate('localStorage.removeItem("token")')
   await browser('tab', 'new', '--label', 'project-list', origin)
   await login(owner)
   await browser('click', '[data-page="' + project.id + '"]')
@@ -291,6 +300,8 @@ try {
     () => browser('click', '#editor .actions .danger'))
 
   await evaluate('localStorage.setItem("bittern-tab-sync", "off")')
+  // This tab signs in on its own instead of taking over the last sign-in.
+  await evaluate('localStorage.removeItem("token")')
   await browser('tab', 'new', '--label', 'manual-list', origin)
   await login(owner)
   const manualSelector = '[data-task="' + manualTask.id + '"]'

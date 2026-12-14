@@ -2,10 +2,29 @@ import { hc } from 'hono/client'
 import type { ApiType } from '#server/app.js'
 import type { Page } from './models.js'
 
+// Each tab keeps its own account in sessionStorage. localStorage holds the last sign-in,
+// so a newly opened tab starts with it instead of asking to sign in again.
+function shared(act: () => void) {
+  try { act() } catch { /* Without localStorage, a new tab asks to sign in as before. */ }
+}
+
 export const session = {
   token: () => sessionStorage.getItem('token'),
-  start: (token: string) => sessionStorage.setItem('token', token),
-  end: () => sessionStorage.removeItem('token'),
+  start: (token: string) => {
+    sessionStorage.setItem('token', token)
+    shared(() => localStorage.setItem('token', token))
+  },
+  end: () => {
+    const token = sessionStorage.getItem('token')
+    sessionStorage.removeItem('token')
+    // A later sign-in from another tab stays for the next new tab.
+    shared(() => { if (token && localStorage.getItem('token') === token) localStorage.removeItem('token') })
+  },
+  /** Called once when the page loads: only then may a tab take over the last sign-in. */
+  restore: () => shared(() => {
+    const token = localStorage.getItem('token')
+    if (token && !sessionStorage.getItem('token')) sessionStorage.setItem('token', token)
+  }),
 }
 
 function responseError(data: unknown) {

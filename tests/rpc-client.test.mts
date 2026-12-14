@@ -8,21 +8,52 @@ import { SessionExpired, changePassword, listSessions, signOut, signUp } from '#
 import { testAuthSecret } from './fixtures/session.mts'
 
 
-function setup(t: TestContext, send: (url: string | URL | Request, init?: RequestInit) => Response | Promise<Response>) {
-  const previous = Object.getOwnPropertyDescriptor(globalThis,'sessionStorage')
+function mockStorage(t: TestContext, name: 'sessionStorage' | 'localStorage') {
+  const previous = Object.getOwnPropertyDescriptor(globalThis,name)
   const storage = new Map<string, string>()
-  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{
+  Object.defineProperty(globalThis,name,{configurable:true,value:{
     setItem:(key: string,value: string)=>storage.set(key,value), getItem:(key: string)=>storage.get(key)??null, removeItem:(key: string)=>storage.delete(key),
   }})
   t.after(()=>{
-    if (previous) Object.defineProperty(globalThis,'sessionStorage',previous)
-    else Reflect.deleteProperty(globalThis,'sessionStorage')
+    if (previous) Object.defineProperty(globalThis,name,previous)
+    else Reflect.deleteProperty(globalThis,name)
   })
+  return storage
+}
+
+function setup(t: TestContext, send: (url: string | URL | Request, init?: RequestInit) => Response | Promise<Response>) {
+  mockStorage(t,'sessionStorage')
+  mockStorage(t,'localStorage')
   t.mock.method(globalThis,'fetch',send)
   const events: string[] = []
   const api = createApi(()=>events.push('expired'),()=>events.push('write'))
   return {api,events}
 }
+
+test('a new tab starts with the last sign-in, and each tab keeps its own account',t=>{
+  const shared = mockStorage(t,'localStorage')
+  const openTab = () => { mockStorage(t,'sessionStorage'); session.restore() }
+  openTab()
+  assert.equal(session.token(),null)
+  session.start('owner')
+  openTab()
+  assert.equal(session.token(),'owner')
+  session.start('other')
+  openTab()
+  assert.equal(session.token(),'other')
+  // Signing out of an older account leaves the later sign-in for the next tab.
+  sessionStorage.setItem('token','owner')
+  session.end()
+  assert.equal(shared.get('token'),'other')
+  // A tab that signed out does not take over another tab's sign-in.
+  session.restore()
+  openTab()
+  assert.equal(session.token(),'other')
+  session.end()
+  assert.equal(shared.has('token'),false)
+  openTab()
+  assert.equal(session.token(),null)
+})
 
 test('hc uses real v2 paths, unchanged 304 and bodyless deletes without duplicate notifications',async t=>{
   const {app,close} = createHonoApp({dbPath:':memory:',authSecret:testAuthSecret})
