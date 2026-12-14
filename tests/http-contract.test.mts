@@ -41,7 +41,7 @@ test('static allowlist, HEAD, ranges, headers and exact API prefix', async t => 
 test('JSON accepts headerless input and limits bytes for fixed and streamed bodies', async t => {
   const request = await start(t)
   // The unauthenticated /login used to exercise the body reader; it moved to /api/auth
-  // (specs/018-better-auth), so a signed-in JSON route does now.
+  // (specs/019-better-auth), so a signed-in JSON route does now.
   const token = await request.auth.signUp({username: 'reader', password: 'demo-only-123'})
   const cases: [string, number, string][] = [
     ['{',400,'Request body must be valid JSON'],['[]',400,'Expected a JSON object'],

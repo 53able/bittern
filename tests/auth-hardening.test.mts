@@ -10,7 +10,7 @@ import { test, type TestContext } from 'node:test'
 import { createApp } from '../server.mts'
 import { authClient, testAuthSecret, totp } from './fixtures/session.mts'
 
-// Why: the review of specs/018-better-auth found ways around the intended rules.
+// Why: the review of specs/019-better-auth found ways around the intended rules.
 // - Session cookies leaked under NODE_ENV=production (__Secure- names).
 // - Usernames were not trimmed (spec: 1-64 characters after trimming).
 // - /api/auth had no body limit.

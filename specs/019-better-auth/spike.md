@@ -1,4 +1,4 @@
-# Spike: 018-better-auth T1
+# Spike: 019-better-auth T1
 
 - 実施: 2026-12-13、better-auth 1.7.30、Node.js 26.13.1、`node:sqlite` の `:memory:`
 - 方法: scratchpad で旧スキーマ（`users`・`sessions`・`projects`）と旧形式ハッシュのユーザー1件を作り、`auth.handler(new Request(...))` で HTTP 経路を叩いた。検証コードはコミットしていない。

@@ -10,7 +10,7 @@ type Enrolment = {uri: string, secret: string, backupCodes: string[]}
 
 const time = (value: string) => new Date(value).toLocaleString('ja-JP')
 
-/** Password, sessions and two-factor settings (specs/018-better-auth). */
+/** Password, sessions and two-factor settings (specs/019-better-auth). */
 export function AccountSettings({open, onClose, onExpired, notify, children}: {
   open: boolean, onClose: () => void, onExpired: () => void, notify: Notify, children?: ReactNode,
 }) {

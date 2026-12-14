@@ -18,7 +18,7 @@ export const security = secureHeaders({
 // (src/server/auth.ts), so a stray cookie cannot authenticate here either.
 export function sessionGuard(auth: Auth) {
   return createMiddleware<Env>(async (c, next) => {
-    // Same strict form as before 018: one space and nothing around the token.
+    // Same strict form as before 019: one space and nothing around the token.
     // better-auth alone would also accept extra whitespace.
     const token = c.req.header('Authorization')?.match(/^Bearer (\S+)$/i)?.[1]
     if (!token) reject(401, 'Authentication required')

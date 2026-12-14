@@ -1,4 +1,4 @@
-# Plan: 018-better-auth
+# Plan: 019-better-auth
 Spec: ./spec.md
 
 ## Approach
@@ -7,7 +7,7 @@ Spec: ./spec.md
 - `sessionGuard`（`src/server/middleware.ts`）は `auth.api.getSession({headers})` の結果から `ownerId = Number(user.id)` を設定する。`Env` から `hash` を除く。`/api/v2` の各ルーターは `ownerId` だけに依存しているので変更しない。
 - スキーマは現行パターン（`database.ts` の `CREATE TABLE IF NOT EXISTS`）に沿って手書き SQL で持つ。better-auth の `getMigrations()` は実行時には使わず、テストで「作成・追加すべき表と列が0件」を確かめる検査にだけ使う。
 - user モデルは `modelName: 'users'`、`fields` で既存列に対応付ける。不足列（`name`、`email_verified`、`image`、`updated_at`、`display_username`、`two_factor_enabled`）は `ALTER TABLE ADD COLUMN` で既定値付きで足す。`users.password_hash`（NOT NULL）は表を再構築せず、user の追加項目として既定値 `''` を入れて満たす。パスワードの実体は better-auth の account 表（`provider_id = 'credential'`）に置く。
-- 移行（`src/server/migrate-auth.ts`、新規）：`PRAGMA user_version` で版を管理する。未移行なら、DB ファイルを `.data/db.sqlite.pre-018-<時刻>` に退避し、1トランザクションで列追加・新表作成・既存 `users.password_hash` を account 表へ複写・`user_version` 更新を行う。旧 `sessions` 表は残す。
+- 移行（`src/server/migrate-auth.ts`、新規）：`PRAGMA user_version` で版を管理する。未移行なら、DB ファイルを `.data/db.sqlite.pre-019-<時刻>` に退避し、1トランザクションで列追加・新表作成・既存 `users.password_hash` を account 表へ複写・`user_version` 更新を行う。旧 `sessions` 表は残す。
 - パスワードの hash/verify は現行と同じ scrypt `salt:hex`（salt 16バイト、鍵長64）を `emailAndPassword.password` に渡し、既存ハッシュと新規ハッシュを同じ形式に揃える。
 - username プラグインは現行規則（1〜64文字、文字種制限なし、表示名の正規化なし）に設定し、大小無視の一意性は既存の `COLLATE NOCASE` に任せる。
 - プラグインの列は各プラグインの `schema.user.fields` で snake_case の既存列に対応付ける（`displayUsername→display_username`、`twoFactorEnabled→two_factor_enabled`）。対応付けないと camelCase の列が別に作られる（T1）。
@@ -55,7 +55,7 @@ Spec: ./spec.md
 - `tsconfig.server.json`, `tsconfig.web.json`, `tests/tsconfig.json` — `skipLibCheck: true`（実装中に追加）。better-auth の型定義が DOM の型（`CryptoKey`、`JsonWebKey`）と `bun:sqlite` を参照し、`lib: ES2023` では通らないため。自前のコードの型検査は変わらない
 
 ## Feature flag
-不要（理由: spec に Rollback 基準は無く、旧認証と新認証を同時に持つと攻撃面が2倍になる）。代わりのロールバック手順：プロセスを停止し、退避ファイル `.data/db.sqlite.pre-018-*` を `db.sqlite` に戻し、前の版（v0.2.x）で起動する。移行後に作ったユーザー・データは失われる。この手順を README に書く。
+不要（理由: spec に Rollback 基準は無く、旧認証と新認証を同時に持つと攻撃面が2倍になる）。代わりのロールバック手順：プロセスを停止し、退避ファイル `.data/db.sqlite.pre-019-*` を `db.sqlite` に戻し、前の版（v0.2.x）で起動する。移行後に作ったユーザー・データは失われる。この手順を README に書く。
 
 ## Sequencing
 1. T1 検証（理由: 未確認事項（node:sqlite での整数 id、bearer のみの 2FA、日時列の形式、トークン保存形式、署名付きトークン）の答えで T2 以降の設計が変わる）

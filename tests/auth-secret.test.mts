@@ -8,7 +8,7 @@ import { test } from 'node:test'
 // Why: session tokens are stored in plain text and only the HMAC signature keeps a
 // leaked database (or a copied .data/ backup) from being usable. The signing secret
 // must therefore come from the environment, never from a file next to the data,
-// and the server must refuse to start without a strong one (specs/018-better-auth).
+// and the server must refuse to start without a strong one (specs/019-better-auth).
 
 const root = new URL('..', import.meta.url)
 const strong = 'x'.repeat(32)

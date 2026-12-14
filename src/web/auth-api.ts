@@ -3,7 +3,7 @@ import { AuthRequestError, authRequest, session } from './rpc.js'
 // Sign-up, sign-in and sign-out through better-auth. The Bearer token arrives in the
 // set-auth-token header and is kept where /api/v2 calls read it (session in rpc.ts).
 // The second factor is confirmed with a short-lived HttpOnly cookie that the browser
-// keeps for this same-origin request (specs/018-better-auth).
+// keeps for this same-origin request (specs/019-better-auth).
 
 const messages: Record<string, string> = {
   INVALID_USERNAME_OR_PASSWORD: 'ユーザー名またはパスワードが違います',

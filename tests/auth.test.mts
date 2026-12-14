@@ -12,7 +12,7 @@ import { authOptions } from '#dist/server/auth.js'
 import { openDatabase } from '#dist/server/database.js'
 import { createApp } from '../server.mts'
 
-// Why: specs/018-better-auth replaces the hand-written accounts with better-auth.
+// Why: specs/019-better-auth replaces the hand-written accounts with better-auth.
 // Sign-in moves to /api/auth, the Bearer token keeps working for /api/v2, accounts
 // created before the change keep their password and data, and the hand-written
 // schema must be exactly what better-auth expects.

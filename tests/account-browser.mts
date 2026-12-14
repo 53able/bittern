@@ -1,5 +1,5 @@
 // Requires agent-browser and an isolated, short-lived server.
-// Why: specs/018-better-auth lets a user change their password, sign out one or all of
+// Why: specs/019-better-auth lets a user change their password, sign out one or all of
 // their other sessions, and turn TOTP two-factor sign-in on and off from the page. Production
 // rate limits apply: this run uses 3 sign-ins, so it fits in one 10 s window.
 import assert from 'node:assert/strict'

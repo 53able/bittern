@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
 
-// Shared sign-up and sign-in for tests (specs/018-better-auth).
+// Shared sign-up and sign-in for tests (specs/019-better-auth).
 // /api/auth keeps its production rate limits (3 sign-ups and 3 sign-ins per 10 s from
 // one client), so a test signs in with the token that sign-up already returns and
 // creates at most three accounts per server.

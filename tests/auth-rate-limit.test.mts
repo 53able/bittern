@@ -5,7 +5,7 @@ import { test, type TestContext } from 'node:test'
 import { createApp } from '../server.mts'
 import { authClient, testAuthSecret } from './fixtures/session.mts'
 
-// Why: specs/018-better-auth limits sign-in attempts per client: 3 per 10 s on
+// Why: specs/019-better-auth limits sign-in attempts per client: 3 per 10 s on
 // /sign-in/username. The client is the socket address; headers a client can set
 // (X-Forwarded-For, the internal x-bittern-client-ip) must not reset the count.
 

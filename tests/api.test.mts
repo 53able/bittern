@@ -138,7 +138,7 @@ test('project updates validate hierarchy and paginate filtered results', async t
 test('expired session tokens cannot authenticate', async t => {
   const { call, auth } = await open(t, ':memory:')
   const token = await createAccount(auth, 'river')
-  // better-auth sessions last 7 days (specs/018-better-auth). Mock Date itself:
+  // better-auth sessions last 7 days (specs/019-better-auth). Mock Date itself:
   // better-auth compares expiresAt with new Date(), not with Date.now().
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 7 * 24 * 60 * 60 * 1000 + 1 })
   await call('GET', '/user', { token, status: 401 })

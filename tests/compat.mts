@@ -11,7 +11,7 @@ interface Bucket extends Entity{tasks?:Entity[]}
 interface Attachment{id:number,file:{name:string,size:number}}
 
 // The recorded trace starts with the upstream /register and /login. Bittern moved
-// accounts to /api/auth (specs/018-better-auth), so it signs up there and is
+// accounts to /api/auth (specs/019-better-auth), so it signs up there and is
 // compared from the third step on; --record against upstream still uses v2.
 const accountSteps=[['POST','/register'],['POST','/login']]
 

@@ -5,7 +5,7 @@ import { test, type TestContext } from 'node:test'
 import { createApp } from '../server.mts'
 import { authClient, testAuthSecret } from './fixtures/session.mts'
 
-// Why: specs/018-better-auth strengthens session management. A user lists their
+// Why: specs/019-better-auth strengthens session management. A user lists their
 // sessions and revokes the others; sessions end 7 days after last use; a password
 // change needs the current password and can sign out every other session.
 // Sign-ins and password changes are limited to 3 per 10 s, so each test stays within.

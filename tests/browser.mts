@@ -165,7 +165,7 @@ try{
   console.log('PASS custom column, persisted board move, file upload')
   console.log('PASS edit preservation, concurrent priority update and archived Inbox routing')
 
-  // Sign-out from the page revokes the Bearer token on the server (specs/018-better-auth).
+  // Sign-out from the page revokes the Bearer token on the server (specs/019-better-auth).
   const {stdout:held}=await browser('eval','sessionStorage.getItem("token")')
   const pageToken=JSON.parse(held.trim())
   assert.equal((await fetch(origin+'/api/v2/user',{headers:{Authorization:'Bearer '+pageToken}})).status,200)

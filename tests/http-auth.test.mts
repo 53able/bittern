@@ -50,7 +50,7 @@ test('the removed v2 account routes need a token, and sign-in failures do not re
   t.after(() => new Promise(resolve => server.close(resolve)))
   const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
   const auth = authClient(origin)
-  // Account routes moved to /api/auth (specs/018-better-auth); /api/v2 authenticates first.
+  // Account routes moved to /api/auth (specs/019-better-auth); /api/v2 authenticates first.
   for (const route of ['register', 'login', 'logout']) {
     const response = await fetch(origin + '/api/v2/' + route, {method: 'POST', body: '{}'})
     assert.equal(response.status, 401)

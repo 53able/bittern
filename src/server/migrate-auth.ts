@@ -1,7 +1,7 @@
 import { closeSync, openSync, rmSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 
-// Version 1 moves authentication to better-auth (specs/018-better-auth).
+// Version 1 moves authentication to better-auth (specs/019-better-auth).
 // better-auth's user model is mapped onto the existing users table so that users.id,
 // and every projects.owner_id pointing at it, stays the same integer. Its own tables keep
 // better-auth's default names and the shape its getMigrations() expects; userId is text
@@ -61,7 +61,7 @@ const migrated = (db: DatabaseSync) =>
  */
 export function backUpBeforeMigration(db: DatabaseSync, file: string) {
   // The process id keeps two processes starting in the same millisecond apart.
-  const backup = `${file}.pre-018-${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}`
+  const backup = `${file}.pre-019-${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}`
   // VACUUM INTO writes into an existing empty file and keeps its mode, so the file is
   // created first as 0600 instead of inheriting the umask (often 0644).
   closeSync(openSync(backup, 'wx', 0o600))
@@ -75,7 +75,7 @@ export function backUpBeforeMigration(db: DatabaseSync, file: string) {
     rmSync(backup, {force: true})
     throw error
   }
-  // Not a pre-migration copy: keeping it under the pre-018 name would mislead a rollback.
+  // Not a pre-migration copy: keeping it under the pre-019 name would mislead a rollback.
   rmSync(backup, {force: true})
   return undefined
 }

@@ -5,7 +5,7 @@ import { test, type TestContext } from 'node:test'
 import { createApp } from '../server.mts'
 import { authClient, testAuthSecret, totp } from './fixtures/session.mts'
 
-// Why: specs/018-better-auth adds optional TOTP two-factor sign-in with backup codes.
+// Why: specs/019-better-auth adds optional TOTP two-factor sign-in with backup codes.
 // After the password, better-auth gives no token; the second step needs the HttpOnly
 // better-auth.two_factor cookie and a same-origin Origin header (decided after T1).
 // /two-factor/* allows 3 requests per 10 s per path, so each test stays within that.

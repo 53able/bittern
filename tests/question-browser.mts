@@ -56,7 +56,7 @@ async function register(username: string) {
   return {username, password, token}
 }
 
-// The page signs in more than 3 times; production limits apply (specs/018-better-auth).
+// The page signs in more than 3 times; production limits apply (specs/019-better-auth).
 const paceSignIn = signInPacer()
 async function login(account: {username: string, password: string}) {
   await browser('fill', '#login [name=username]', account.username)

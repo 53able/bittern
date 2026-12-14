@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { openDatabase } from '#dist/server/database.js'
 import { backUpBeforeMigration } from '#dist/server/migrate-auth.js'
 
-// Why: databases created before specs/018-better-auth hold real accounts, projects and
+// Why: databases created before specs/019-better-auth hold real accounts, projects and
 // tasks. Opening one must back it up, keep every existing id, move the password hashes
 // to better-auth's account table, run only once, and leave the file untouched when
 // any step fails. Tests use throwaway copies only (plan.md stop condition S4).
@@ -43,7 +43,7 @@ function legacyDatabase(extra = '') {
   return {dir, path, cleanup: () => rmSync(dir, {recursive: true, force: true})}
 }
 
-const backups = (dir: string) => readdirSync(dir).filter(name => name.startsWith('db.sqlite.pre-018-'))
+const backups = (dir: string) => readdirSync(dir).filter(name => name.startsWith('db.sqlite.pre-019-'))
 const columns = (db: DatabaseSync, table: string) =>
   (db.prepare(`PRAGMA table_info(${table})`).all() as Row[]).map(column => column.name)
 const version = (db: DatabaseSync) => (db.prepare('PRAGMA user_version').get() as Row).user_version
@@ -90,7 +90,7 @@ test('a copy taken after another process migrated is not kept as a pre-migration
   const db = new DatabaseSync(legacy.path)
   try {
     assert.equal(backUpBeforeMigration(db, legacy.path), undefined)
-    assert.deepEqual(backups(legacy.dir), [], 'no file named pre-018 holds the migrated schema')
+    assert.deepEqual(backups(legacy.dir), [], 'no file named pre-019 holds the migrated schema')
   } finally {
     db.close()
   }

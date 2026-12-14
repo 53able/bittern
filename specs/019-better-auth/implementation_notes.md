@@ -1,4 +1,4 @@
-# Implementation notes: 018-better-auth
+# Implementation notes: 019-better-auth
 
 ## T2
 - plan の Files 以外に `scripts/build.mts` と `tests/provenance.test.mts` を変えた。第三者ライセンス一覧は `package.json` の直接依存と画面のバンドルしか拾わず、better-auth がサーバーで読み込む推移的な依存（kysely、jose など20件）が漏れるため。lockfile の本番用パッケージ（`dev`・`devOptional` 以外）をすべて載せる形に変え、テストも同じ範囲を検査する（以前は `scheduler` を個別に列挙していた）。来歴・法的表記の変更なので、レビューは 53able（High-risk reviewer）。
@@ -163,7 +163,7 @@
 - blocker 1: パスワード変更の応答を待つ間にログアウトすると、遅れて届いたトークンで再びログイン状態になった。設定の要求は送信時のトークンを覚え、応答時に変わっていれば応答を捨て、そのトークンのセッションをサーバー側でログアウトする（`settingsRequest`）。一覧の取得も同じ検査をする。`tests/rpc-client.test.mts`。
 - blocker 2: Inbox の作成だけが失敗すると、ユーザー・account・session が残り、同じ内容で再登録できなかった。better-auth の after フックは登録のトランザクションの外で走るため、失敗したら users の行を消して（account・session・twoFactor は ON DELETE CASCADE で消える）例外を投げ直す。`tests/auth.test.mts` でトリガーにより失敗させ、表が空になることと再登録できることを確かめる。
 - blocker 3: 移行前の写しが umask に従い 0644 になっていた。`VACUUM INTO` は空の既存ファイルに書き込みその権限を保つので、先に 0600 で作る。`tests/auth-migration.test.mts`。
-- suggestion: 同時起動で移行後の内容が `pre-018` の名前で残りうる → 写しの `user_version` を確かめ、移行済みなら消す（`backUpBeforeMigration`）。単体の試験と、2プロセス同時起動の試験で全写しが version 0 であることを確かめる。
+- suggestion: 同時起動で移行後の内容が `pre-019` の名前で残りうる → 写しの `user_version` を確かめ、移行済みなら消す（`backUpBeforeMigration`）。単体の試験と、2プロセス同時起動の試験で全写しが version 0 であることを確かめる。
 - suggestion: `createApp()` を直接呼ぶと、短いシークレットでも DB を作って移行してから例外になった → `createHonoApp` で DB を開く前に検査する。`tests/auth-secret.test.mts`。
 - suggestion: 変更は成功したのに一覧の再取得に失敗するとエラーだけが出た → 成功の文言に続けて「一覧を更新できませんでした」を出す。期限切れ（SessionExpired）は従来どおりログイン画面へ戻す。`tests/account-browser.mts`。
 - 修正後: `npm run check` 110件成功、`docs/*.json` の差分なし、`npm run test:browser` 8本すべて成功（52 PASS）。

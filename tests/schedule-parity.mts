@@ -72,7 +72,7 @@ function taskProjection(task: TaskBody, expectedId: number, relativeClock = fals
 }
 
 // Accounts are not part of the recorded trace. Upstream signs up through /api/v2;
-// Bittern moved accounts to /api/auth (specs/018-better-auth).
+// Bittern moved accounts to /api/auth (specs/019-better-auth).
 async function connect(port: number, upstream = false) {
   let token: string | undefined
   async function request(method: string, path: string, body?: unknown) {

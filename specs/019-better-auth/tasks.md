@@ -1,11 +1,11 @@
-# Tasks: 018-better-auth
+# Tasks: 019-better-auth
 Execution mode: per-task sessions（理由: 認証・スキーマ・画面・テスト17ファイルにまたがり、一括だと diff が大きすぎて一度にレビューできない。各タスクは spec.md・plan.md・直前タスクの結果の3つを読めば拾える）
 
 ## T1: better-auth の未確認事項を使い捨ての検証で確かめる
 - [x] Status（2026-12-13 完了。S5・S6 は利用者の判断で解消し、spec・plan・tasks に反映済み）
-- Done when: plan の未確認5点（node:sqlite での整数 id の user 作成、bearer のみでの 2FA サインイン完了、`created`（ISO 文字列）の読み書き、session トークンの DB 保存形式、`requireSignature: true` のトークン形式）の結果を `specs/018-better-auth/spike.md` に記録している
+- Done when: plan の未確認5点（node:sqlite での整数 id の user 作成、bearer のみでの 2FA サインイン完了、`created`（ISO 文字列）の読み書き、session トークンの DB 保存形式、`requireSignature: true` のトークン形式）の結果を `specs/019-better-auth/spike.md` に記録している
 - Depends on: none
-- Files: `specs/018-better-auth/spike.md`（検証コードは scratchpad に置きコミットしない）
+- Files: `specs/019-better-auth/spike.md`（検証コードは scratchpad に置きコミットしない）
 - Verify: spike.md の5項目それぞれに「確認方法・結果」がある。S5・S6 に当たれば停止
 - Story stop: after（結果を 53able に見せ、plan の修正要否を確認してから T2）
 
