@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useStore } from 'zustand'
 import { createRoot } from 'react-dom/client'
-import { read } from './rpc.js'
+import { AccountSettings } from './account.js'
 import { createApi, session } from './api.js'
+import { SignInRestart, signIn, signOut as revokeSession, signUp, verifySecondFactor } from './auth-api.js'
 import { errorMessage } from './errors.js'
 import { Editor } from './editor.js'
 import { FocusPanel, FocusSwitch, Resume } from './focus-view.js'
@@ -26,6 +27,9 @@ function Brand() {
 
 function Login({onLogin,notify}: {onLogin:(user:User)=>void,notify:Notify}) {
   const [register,setRegister] = useState(false)
+  // After the password, an account with two-factor authentication asks for a code.
+  const [secondFactor,setSecondFactor] = useState(false)
+  const [backup,setBackup] = useState(false)
   const [busy,setBusy] = useState(!!session.token())
   const animateGlass = useGlassAfterPaint(!busy || !session.token())
   const api = createApi(()=>session.end(),()=>{})
@@ -34,6 +38,7 @@ function Login({onLogin,notify}: {onLogin:(user:User)=>void,notify:Notify}) {
     catch (error) { session.end(); notify(errorMessage(error)); setBusy(false) }
   }
   useEffect(()=>{ if (session.token()) void loadUser() },[])
+  function restart() { setSecondFactor(false); setBackup(false) }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -42,29 +47,45 @@ function Login({onLogin,notify}: {onLogin:(user:User)=>void,notify:Notify}) {
     const username = String(form.get('username') ?? '')
     const password = String(form.get('password') ?? '')
     try {
-      if (register) {
-        await api.client.register.$post({json:{username,password,email:String(form.get('email') ?? '')}})
-        setRegister(false)
+      if (secondFactor) await verifySecondFactor(String(form.get('code') ?? '').trim(), backup)
+      else if (register) await signUp({username,password,email:String(form.get('email') ?? '')})
+      else if (await signIn({username,password}) === 'second-factor') {
+        setSecondFactor(true)
+        setBusy(false)
+        return
       }
-      session.start((await read(api.client.login.$post({json:{username,password}}))).token)
       await loadUser()
-    } catch (error) { notify(errorMessage(error)); setBusy(false) }
+    } catch (error) {
+      if (error instanceof SignInRestart) restart()
+      notify(errorMessage(error))
+      setBusy(false)
+    }
   }
   const label = register ? '新規登録' : 'ログイン'
   return <GlassReady.Provider value={animateGlass}><section id="auth" hidden={busy && !!session.token()}>
     <div className="intro"><Brand/><h1>今日の仕事を、<br/>ひとつずつ。</h1><p>リストで集めて、カンバンで進める。</p></div>
-    <form id="login" onSubmit={submit}><h2>{label}</h2>
-      <label>ユーザー名<FieldSurface><input name="username" required autoComplete="username"/></FieldSurface></label>
-      <label id="mail" hidden={!register}>メールアドレス<FieldSurface><input name="email" type="email" disabled={!register} required={register} autoComplete="email"/></FieldSurface></label>
-      <label>パスワード<FieldSurface><input name="password" type="password" required minLength={8} autoComplete={register?'new-password':'current-password'}/></FieldSurface></label>
-      <ActionButton className="primary" disabled={busy}>{label}</ActionButton>
-      <ActionButton type="button" id="switch" disabled={busy} onClick={()=>setRegister(!register)}>{register?'ログインに戻る':'アカウントを作成'}</ActionButton>
-    </form>
+    {secondFactor
+      ? <form id="login" key="second-factor" onSubmit={submit}><h2>確認コード</h2>
+        <label>{backup ? 'バックアップコード' : '認証アプリの6桁のコード'}
+          <FieldSurface><input id="code" name="code" required autoFocus autoComplete="one-time-code"
+            inputMode={backup ? 'text' : 'numeric'} pattern={backup ? undefined : '[0-9]{6}'}/></FieldSurface></label>
+        <ActionButton className="primary" disabled={busy}>確認</ActionButton>
+        <ActionButton type="button" id="use-backup" disabled={busy} onClick={()=>setBackup(!backup)}>
+          {backup ? '認証アプリのコードを使う' : 'バックアップコードを使う'}</ActionButton>
+        <ActionButton type="button" id="restart" disabled={busy} onClick={restart}>ログインに戻る</ActionButton>
+      </form>
+      : <form id="login" key="password" onSubmit={submit}><h2>{label}</h2>
+        <label>ユーザー名<FieldSurface><input name="username" required autoComplete="username"/></FieldSurface></label>
+        <label id="mail" hidden={!register}>メールアドレス<FieldSurface><input name="email" type="email" disabled={!register} required={register} autoComplete="email"/></FieldSurface></label>
+        <label>パスワード<FieldSurface><input name="password" type="password" required minLength={8} autoComplete={register?'new-password':'current-password'}/></FieldSurface></label>
+        <ActionButton className="primary" disabled={busy}>{label}</ActionButton>
+        <ActionButton type="button" id="switch" disabled={busy} onClick={()=>setRegister(!register)}>{register?'ログインに戻る':'アカウントを作成'}</ActionButton>
+      </form>}
   </section></GlassReady.Provider>
 }
 
-function Workspace({user,signOut,notify,notice}: {
-  user:User,signOut:()=>void,notify:Notify,notice:string
+function Workspace({user,signOut,notify,notice,warn}: {
+  user:User,signOut:()=>void,notify:Notify,notice:string,warn:Notify
 }) {
   const {store,api,refresh,refreshTask,refreshInbox,focus,state,comparison,decide,showNext} =
     useWorkspace(user,signOut,notify)
@@ -79,6 +100,7 @@ function Workspace({user,signOut,notify,notice}: {
   const [menu,setMenu] = useState(false)
   const [selectedBoard,setBoard] = useState<number>()
   const [edit,setEdit] = useState<Edit>()
+  const [settings,setSettings] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const editorHeadingId = useId()
   const project = projects.find(p=>p.id===page)
@@ -154,16 +176,20 @@ function Workspace({user,signOut,notify,notice}: {
     } catch (error) { notify(errorMessage(error)) }
   }
   async function logout() {
-    try { await api.client.logout.$post() }
-    catch (error) { notify(errorMessage(error)) }
-    finally { signOut() }
+    const revocation = revokeSession()
+    signOut()
+    try { await revocation }
+    // The only sign that a session is still open on the server, so it stays until dismissed.
+    catch { warn(signOutWarning) }
   }
   const alert = <div id="notice" role="alert" hidden={!notice}>{notice}</div>
   return <GlassReady.Provider value={animateGlass}>
     <div id="workspace" className={[menu?'open':'',state.open?'is-focusing':''].join(' ')}>
       <aside><Brand/>
         <Nav projects={projects} current={current} onNavigate={navigate} onNewProject={()=>setEdit({kind:'projects'})} ActionButton={ActionButton}/>
-        <footer><span id="account">{user.username}</span><ActionButton id="logout" onClick={()=>void logout()}>ログアウト</ActionButton></footer>
+        <footer><span id="account">{user.username}</span>
+          <ActionButton id="account-settings" onClick={()=>{ setMenu(false); setSettings(true) }}>アカウント設定</ActionButton>
+          <ActionButton id="logout" onClick={()=>void logout()}>ログアウト</ActionButton></footer>
       </aside>
       <main>
         <WorkspaceHeader {...{api,store,refreshInbox,notify,openTask}}>
@@ -199,10 +225,14 @@ function Workspace({user,signOut,notify,notice}: {
         <Editor {...edit} {...{projects,destination,tasks,api,refresh,notify,close}} headingId={editorHeadingId} projectCreated={navigate}/>)}
       {edit && alert}
     </dialog>
+    <AccountSettings open={settings} onClose={()=>setSettings(false)} onExpired={signOut} notify={notify}>{settings && alert}</AccountSettings>
     {comparison && <FocusSwitch comparison={comparison} onDecision={decide}/>}
-    {!edit && alert}
+    {!edit && !settings && alert}
   </GlassReady.Provider>
 }
+
+const signOutWarning = 'この端末からはログアウトしましたが、サーバーでセッションを終了できませんでした。' +
+  '次にログインしたら「アカウント設定」の「ログイン中の端末」で、残ったセッションをログアウトしてください。'
 
 function App() {
   const [user,setUser] = useState<User>()
@@ -213,13 +243,18 @@ function App() {
     clearTimeout(timer.current)
     timer.current = window.setTimeout(()=>setNotice(''),4000)
   },[])
+  // Unlike notices, a warning stays across sign-in until the user closes it.
+  const [warning,setWarning] = useState('')
   const signOut = useCallback(()=>{
     session.end()
     setUser(undefined)
     setNotice('')
   },[])
-  return user ? <Workspace key={user.id} {...{user,signOut,notify,notice}}/> :
-    <><Login onLogin={setUser} notify={notify}/><div id="notice" role="alert" hidden={!notice}>{notice}</div></>
+  const banner = warning && <div id="sign-out-warning" role="alert"><p>{warning}</p>
+    <button type="button" id="dismiss-warning" onClick={()=>setWarning('')}>閉じる</button></div>
+  // The warning sits above the page in normal flow, so it never covers a control.
+  return <>{banner}{user ? <Workspace key={user.id} {...{user,signOut,notify,notice}} warn={setWarning}/> :
+    <><Login onLogin={setUser} notify={notify}/><div id="notice" role="alert" hidden={!notice}>{notice}</div></>}</>
 }
 
 createRoot(document.getElementById('root')!).render(<App/>)

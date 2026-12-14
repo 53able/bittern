@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { promisify } from 'node:util'
 import { createApp } from '../server.mts'
+import { authClient, signInPacer, testAuthSecret } from './fixtures/session.mts'
 import type { AddressInfo } from 'node:net'
 
 const run = promisify(execFile)
@@ -34,7 +35,7 @@ const question = '#questionText'
 const questionError = '#questionError'
 const conflict = '#questionConflict'
 
-const server = createApp({dbPath: ':memory:'})
+const server = createApp({dbPath: ':memory:', authSecret: testAuthSecret})
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
@@ -51,14 +52,16 @@ async function api(method: string, path: string, body?: unknown, token?: string)
 
 async function register(username: string) {
   const password = randomUUID()
-  await api('POST', '/register', {username, password, email: username + '@example.org'})
-  const {token} = await api('POST', '/login', {username, password})
+  const token = await authClient(origin).signUp({username, password})
   return {username, password, token}
 }
 
+// The page signs in more than 3 times; production limits apply (specs/019-better-auth).
+const paceSignIn = signInPacer()
 async function login(account: {username: string, password: string}) {
   await browser('fill', '#login [name=username]', account.username)
   await browser('fill', '#login [name=password]', account.password)
+  await paceSignIn()
   await click('#login .primary')
   await shown('#results [data-react-list] .task')
 }

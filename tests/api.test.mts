@@ -9,6 +9,7 @@ import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 
 import { createApp } from '../server.mts'
+import { authClient, testAuthSecret } from './fixtures/session.mts'
 
 // Response shapes: only the fields these tests read.
 interface Page<T> { items: T[], total: number }
@@ -22,10 +23,12 @@ interface CallOptions { token?: string, body?: unknown, status?: number }
 type Call = <T = unknown>(method: string, path: string, options?: CallOptions) => Promise<T>
 
 async function open(t: TestContext, dbPath: string) {
-  const server = createApp({ dbPath })
+  const server = createApp({ dbPath, authSecret: testAuthSecret })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  const prefix = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v2`
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const prefix = origin + '/api/v2'
+  const auth = authClient(origin)
   function close() {
     if (!server.listening) return
     return new Promise<void>((resolve, reject) =>
@@ -47,26 +50,24 @@ async function open(t: TestContext, dbPath: string) {
     assert.equal(response.status, status, `${method} ${path} → ${data}`)
     return (data ? JSON.parse(data) : undefined) as T
   }
-  return { call, close, server }
+  return { call, close, server, auth }
 }
 
-async function createAccount(call: Call, username: string) {
+async function createAccount(auth: ReturnType<typeof authClient>, username: string) {
   const password = 'Testing an account in isolation'
-  const account = await call<{ username: string, password_hash?: unknown }>('POST', '/register', {
-    body: { username, email: `${username}@example.org`, password },
-    status: 201,
-  })
-  assert.equal(account.username, username)
-  assert.equal(account.password_hash, undefined)
-  const { token } = await call<{ token: string }>('POST', '/login', { body: { username, password } })
-  return token
+  const result = await auth.call('/sign-up/email', { username, name: username, email: `${username}@example.org`, password })
+  assert.equal(result.status, 200, JSON.stringify(result.data))
+  assert.equal(result.data.user.username, username)
+  assert.equal(result.data.user.password_hash, undefined)
+  assert.ok(result.token)
+  return result.token
 }
 
 test('account boundaries prevent access to other projects and tasks', async t => {
-  const { call } = await open(t, ':memory:')
+  const { call, auth } = await open(t, ':memory:')
   await call('GET', '/projects', { status: 401 })
-  const alice = await createAccount(call, 'alice')
-  const bob = await createAccount(call, 'bob')
+  const alice = await createAccount(auth, 'alice')
+  const bob = await createAccount(auth, 'bob')
   assert.equal((await call<{ username: string }>('GET', '/user', { token: alice })).username, 'alice')
   const p = await call<Project>('POST', '/projects', { token: alice, body: { title: 'Private' }, status: 201 })
   const task = await call<Task>('POST', `/projects/${p.id}/tasks`, {
@@ -77,7 +78,7 @@ test('account boundaries prevent access to other projects and tasks', async t =>
   await call('GET', `/tasks/${task.id}`, { token: bob, status: 404 })
   await call('PATCH', `/tasks/${task.id}`, { token: bob, body: { done: true }, status: 404 })
   await call('POST', '/projects', { token: bob, body: { title: 'Child', parent_project_id: p.id }, status: 404 })
-  await call('POST', '/logout', { token: bob, status: 204 })
+  await auth.signOut(bob)
   await call('GET', '/user', { token: bob, status: 401 })
   assert.equal((await call<Task>('GET', `/tasks/${task.id}`, { token: alice })).done, false)
 })
@@ -86,7 +87,7 @@ test('tasks persist across restart and keep board and completion state in sync',
   const dbDir = await mkdtemp(join(tmpdir(), 'bittern-test-'))
   const dbPath = join(dbDir, 'test.sqlite')
   const first = await open(t, dbPath)
-  const token = await createAccount(first.call, 'alex')
+  const token = await createAccount(first.auth, 'alex')
   const { id } = await first.call<Project>('POST', '/projects', { token, body: { title: 'Launch' }, status: 201 })
   const tasks = `/projects/${id}/tasks`
   await first.call('POST', tasks, { token, body: { title: ' ' }, status: 422 })
@@ -119,8 +120,8 @@ test('tasks persist across restart and keep board and completion state in sync',
 })
 
 test('project updates validate hierarchy and paginate filtered results', async t => {
-  const { call } = await open(t, ':memory:')
-  const token = await createAccount(call, 'sam')
+  const { call, auth } = await open(t, ':memory:')
+  const token = await createAccount(auth, 'sam')
   const p = await call<Project>('POST', '/projects', { token, body: { title: 'Launch alpha' }, status: 201 })
   const child = await call<Project>('POST', '/projects', {
     token, body: { title: 'Launch beta', parent_project_id: p.id }, status: 201,
@@ -135,21 +136,21 @@ test('project updates validate hierarchy and paginate filtered results', async t
 })
 
 test('expired session tokens cannot authenticate', async t => {
-  const { call } = await open(t, ':memory:')
-  const token = await createAccount(call, 'river')
-  const currentTime = Date.now()
-  t.mock.method(Date, 'now', () => currentTime + 24 * 60 * 60 * 1000 + 1)
+  const { call, auth } = await open(t, ':memory:')
+  const token = await createAccount(auth, 'river')
+  // better-auth sessions last 7 days (specs/019-better-auth). Mock Date itself:
+  // better-auth compares expiresAt with new Date(), not with Date.now().
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 7 * 24 * 60 * 60 * 1000 + 1 })
   await call('GET', '/user', { token, status: 401 })
-  await call('POST', '/login', {
-    body: { username: 'river', password: 'A different password' },
-    status: 401,
-  })
+  const wrong = await auth.call('/sign-in/username', { username: 'river', password: 'A different password' })
+  assert.equal(wrong.status, 401)
+  assert.equal(wrong.token, null)
 })
 
 test('multiple attachment bytes, metadata and deletion stay inside task and account boundaries', async t => {
-  const {call,server}=await open(t,':memory:')
-  const alice=await createAccount(call,'aiko')
-  const bob=await createAccount(call,'riko')
+  const {call,server,auth}=await open(t,':memory:')
+  const alice=await createAccount(auth,'aiko')
+  const bob=await createAccount(auth,'riko')
   const [p]=(await call<Page<Project>>('GET','/projects',{token:alice})).items
   const add=(title: string)=>call<Task>('POST','/projects/'+p.id+'/tasks',{token:alice,status:201,body:{title}})
   const a=await add('Artwork'), b=await add('Other')
@@ -179,8 +180,8 @@ test('multiple attachment bytes, metadata and deletion stay inside task and acco
 })
 
 test('task filters and multiple sort keys apply before pagination across projects',async t=>{
-  const {call}=await open(t,':memory:')
-  const token=await createAccount(call,'sorter')
+  const {call,auth}=await open(t,':memory:')
+  const token=await createAccount(auth,'sorter')
   const [p]=(await call<Page<Project>>('GET','/projects',{token})).items
   const path='/projects/'+p.id+'/tasks'
   for(const [title,priority,done] of [['B',4,false],['A',4,false],['C',3,false],['D',5,true]]){
@@ -203,7 +204,7 @@ test('projects saved before views existed retain their task state on first board
   t.after(()=>rm(directory,{recursive:true,force:true}))
   const path=join(directory,'legacy.sqlite')
   const first=await open(t,path)
-  const token=await createAccount(first.call,'legacy')
+  const token=await createAccount(first.auth,'legacy')
   await first.close()
   // Simulate the previous schema with an existing Inbox and no board assignments.
   const db=new DatabaseSync(path)
@@ -224,9 +225,9 @@ test('projects saved before views existed retain their task state on first board
 })
 
 test('reminder inbox isolates accounts, records one occurrence and preserves dismissal',async t=>{
-  const {call}=await open(t,':memory:')
-  const token=await createAccount(call,'reminder')
-  const other=await createAccount(call,'otherReminders')
+  const {call,auth}=await open(t,':memory:')
+  const token=await createAccount(auth,'reminder')
+  const other=await createAccount(auth,'otherReminders')
   const [p]=(await call<Page<Project>>('GET','/projects',{token})).items
   const path='/notifications'
   const list=()=>call<Page<Notice>>('GET',path,{token})
@@ -250,8 +251,8 @@ test('reminder inbox isolates accounts, records one occurrence and preserves dis
 })
 
 test('JSON field precedence, omitted fields and explicit resets', async t => {
-  const { call } = await open(t, ':memory:')
-  const token = await createAccount(call, 'fields')
+  const { call, auth } = await open(t, ':memory:')
+  const token = await createAccount(auth, 'fields')
   const task = await call<Task>('POST', '/projects/1/tasks', { token, status: 201,
     body: { title: ' Keep ', priority: 4, is_favorite: true, due_date: '2027-02-01' } })
   const path = '/tasks/' + task.id

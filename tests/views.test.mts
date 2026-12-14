@@ -7,13 +7,16 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { createApp } from '../server.mts'
+import { authClient, testAuthSecret } from './fixtures/session.mts'
 
 async function open(database = ':memory:') {
-  const server = createApp({ dbPath: database })
+  const server = createApp({ dbPath: database, authSecret: testAuthSecret })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  const root = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v2`
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const root = origin + '/api/v2'
   return {
+    auth: authClient(origin),
     async call(method: string, path: string, status: number, { token, body }: { token?: string, body?: unknown } = {}) {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       if (token) headers.Authorization = 'Bearer ' + token
@@ -32,8 +35,7 @@ type Service = Awaited<ReturnType<typeof open>>
 
 async function login(service: Service, username: string, register = true) {
   const password = 'View integration test password'
-  if (register) await service.call('POST', '/register', 201, { body: { username, password, email: username + '@example.org' } })
-  const { token } = await service.call('POST', '/login', 200, { body: { username, password } })
+  const token = register ? await service.auth.signUp({ username, password }) : await service.auth.signIn({ username, password })
   return (method: string, path: string, status = 200, body?: unknown) => service.call(method, path, status, { token, body })
 }
 

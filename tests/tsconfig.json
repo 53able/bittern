@@ -2,6 +2,7 @@
   // Type-checks the .mts entry points and tests. They import the build output via
   // #dist/* (package.json "imports") at run time; paths reads the same modules from src/.
   "compilerOptions": {
+    "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
     "target": "ES2023",

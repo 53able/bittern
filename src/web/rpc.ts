@@ -43,6 +43,34 @@ export function createRpc(onUnauthorized: () => void, onWrite: () => void) {
 
 export type RpcClient = ReturnType<typeof createRpc>
 
+// /api/auth is served by better-auth and is outside ApiType, so it cannot go through hc.
+// It still belongs to this module: rpc.ts is the only web module allowed to call fetch.
+// Same-origin fetch adds the Origin header that better-auth's CSRF check requires.
+export class AuthRequestError extends Error {
+  readonly status: number
+  readonly code: string | undefined
+  constructor(message: string, status: number, code: string | undefined) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+// body undefined sends a GET (list-sessions, get-session); otherwise a JSON POST.
+export async function authRequest(path: string, body: unknown, token?: string | null) {
+  const headers = new Headers()
+  if (body !== undefined) headers.set('Content-Type', 'application/json')
+  if (token) headers.set('Authorization', 'Bearer ' + token)
+  const init = body === undefined ? {headers} : {method: 'POST', headers, body: JSON.stringify(body)}
+  const response = await fetch('/api/auth' + path, init)
+  const data: unknown = await response.json().catch(() => null)
+  if (!response.ok) {
+    const code = data && typeof data === 'object' && 'code' in data && typeof data.code === 'string' ? data.code : undefined
+    throw new AuthRequestError(responseError(data), response.status, code)
+  }
+  return {data, token: response.headers.get('set-auth-token')}
+}
+
 interface Reply {status: number, json(): Promise<unknown>}
 type Payload<R extends Reply> = R extends {status: 204 | 304} ? undefined : Awaited<ReturnType<R['json']>>
 

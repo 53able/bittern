@@ -12,7 +12,7 @@
 
 | Boundary ID | Boundary | Entry | Output | Persistent state | Side effect | Failure / retry | Dependency | Owner | Source evidence | Confidence | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| BND-001 | 認証 | register, login | token | アカウント | ローカルのみ | 重複時はログイン、失効時は再認証 | SQLite | src/server/accounts.ts, src/server/middleware.ts | tests/hono.test.mts, tests/http-auth.test.mts | observed | continue |
+| BND-001 | 認証 | /api/auth（sign-up, sign-in, sign-out, sessions, password, two-factor） | 署名付き Bearer token（set-auth-token） | users, session, account, twoFactor | 初回起動で既存 DB を移行し写しを作成、パスワード変更で他セッション失効 | 重複時はログイン、失効時は再認証、429 は待って再試行、2段目の期限切れはパスワードから | better-auth 1.7.30, SQLite | src/server/auth.ts, src/server/middleware.ts, src/server/migrate-auth.ts | tests/auth*.test.mts, tests/http-auth.test.mts, tests/account-browser.mts | observed | continue |
 | BND-002 | プロジェクト | projects | id | 所有者ごとの領域 | 配下のタスクも削除 | 作成の応答喪失時は再取得 | SQLite | src/server/projects.ts | https://vikunja.io/help/projects/ | inferred | continue |
 | BND-003 | タスク | projects/{id}/tasks | title, done | ローカルDB | 完了を各ビューに反映 | 更新失敗は再読込、削除済みは再作成しない | SQLite | src/server/tasks.ts | https://vikunja.io/help/tasks/ | inferred | continue |
 | BND-004 | ボード | views, buckets | 列とタスク | SQLite | 完了と配置の同期 | 上限エラー時は列を再取得 | プロジェクト | src/boards/views.ts | docs/compat-v2.json, tests/views.test.mts | observed | continue |

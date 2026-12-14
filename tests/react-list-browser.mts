@@ -8,6 +8,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {promisify} from 'node:util'
 import {createApp} from '../server.mts'
+import {authClient, testAuthSecret} from './fixtures/session.mts'
 import type {AddressInfo} from 'node:net'
 
 const run = promisify(execFile)
@@ -21,7 +22,7 @@ async function evaluate(script: string) {
   return (await browser('eval', script)).result
 }
 
-const server = createApp({dbPath: ':memory:'})
+const server = createApp({dbPath: ':memory:', authSecret: testAuthSecret})
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
@@ -36,8 +37,7 @@ async function api(method: string, path: string, body?: unknown, token?: string)
 }
 async function register(username: string) {
   const password = randomUUID()
-  await api('POST', '/register', {username, password, email: username + '@example.org'})
-  const {token} = await api('POST', '/login', {username, password})
+  const token = await authClient(origin).signUp({username, password})
   return {username, password, token}
 }
 const directory = mkdtempSync(join(tmpdir(), 'bittern-list-'))
@@ -346,9 +346,9 @@ try {
     })},token)
   }
   console.log(JSON.stringify(await measure(token)))
-  const fallback = await api('POST', '/login', {username, password})
-  await checkGlassFallback(fallback.token, 'no-webgl', '320')
-  await checkGlassFallback(fallback.token, 'reduced-motion', '390')
+  const fallback = await authClient(origin).signIn({username, password})
+  await checkGlassFallback(fallback, 'no-webgl', '320')
+  await checkGlassFallback(fallback, 'reduced-motion', '390')
 } finally {
   rmSync(directory,{recursive:true,force:true})
   server.close()

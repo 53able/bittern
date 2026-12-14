@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { createApi, session } from '#dist/web/api.js'
 import { read, readFile } from '#dist/web/rpc.js'
 import { createHonoApp } from '#dist/server/app.js'
+import { SessionExpired, changePassword, listSessions, signOut, signUp } from '#dist/web/auth-api.js'
+import { testAuthSecret } from './fixtures/session.mts'
 
 
 function setup(t: TestContext, send: (url: string | URL | Request, init?: RequestInit) => Response | Promise<Response>) {
@@ -23,12 +25,17 @@ function setup(t: TestContext, send: (url: string | URL | Request, init?: Reques
 }
 
 test('hc uses real v2 paths, unchanged 304 and bodyless deletes without duplicate notifications',async t=>{
-  const {app,close} = createHonoApp({dbPath:':memory:'})
+  const {app,close} = createHonoApp({dbPath:':memory:',authSecret:testAuthSecret})
   t.after(close)
-  const {api,events} = setup(t,(url,init)=>app.request(url,init))
+  // Same-origin like the page: the browser adds Origin, which better-auth requires.
+  const {api,events} = setup(t,(url,init)=>{
+    const headers = new Headers(init?.headers)
+    headers.set('Origin','http://localhost')
+    return app.request(url,{...init,headers})
+  })
   const credentials = {username:'rpc-user',password:'example-password'}
-  await api.client.register.$post({json:{...credentials,email:'rpc@example.org'}})
-  session.start((await read(api.client.login.$post({json:credentials}))).token)
+  // /api/auth sits outside the hc client (src/web/auth-api.ts) and stores the token in session.
+  await signUp({...credentials,email:'rpc@example.org'})
   assert.equal((await api.user()).username,credentials.username)
   const [project] = await api.projects()
   events.length = 0
@@ -37,7 +44,7 @@ test('hc uses real v2 paths, unchanged 304 and bodyless deletes without duplicat
   assert.equal(await api.updateTask(task.id,{title:'Draft'}),undefined)
   assert.equal((await api.updateTask(task.id,{priority:1}))?.priority,1)
   assert.equal(await api.deleteTask(task.id),undefined)
-  await api.client.logout.$post()
+  await signOut()
   assert.deepEqual(events,['write','write','write'])
   await assert.rejects(api.user(),/Authentication required/)
   assert.deepEqual(events,['write','write','write','expired'])
@@ -76,4 +83,77 @@ test('account changes while reading JSON or a download invalidate the body',asyn
     else blob.resolve(new Blob(['private']))
     await assert.rejects(result,/ログイン状態が変わりました/)
   }
+})
+
+for (const order of ['after sign-out ends', 'while sign-out is in flight']) {
+  test(`a settings answer that arrives ${order} does not sign the page back in`,async t=>{
+    const {app,close} = createHonoApp({dbPath:':memory:',authSecret:testAuthSecret})
+    t.after(close)
+    const gate = () => ({reached: Promise.withResolvers<void>(), release: Promise.withResolvers<void>()})
+    const change = gate(), out = gate()
+    let issued: string | null = null, signOuts = 0
+    setup(t,async (url,init)=>{
+      const headers = new Headers(init?.headers)
+      headers.set('Origin','http://localhost')
+      const response = await app.request(url,{...init,headers})
+      const path = String(url)
+      if (path.endsWith('/change-password')) {
+        issued = response.headers.get('set-auth-token')
+        change.reached.resolve()
+        await change.release.promise
+      }
+      // Only the user's own sign-out is held; a later one for the late token goes through.
+      if (path.endsWith('/sign-out') && ++signOuts === 1) {
+        out.reached.resolve()
+        await out.release.promise
+      }
+      return response
+    })
+    await signUp({username:'late-answer',email:'late@example.org',password:'example-password'})
+    const pending = changePassword('example-password','example-password-2',true)
+    await change.reached.promise
+    const leaving = signOut()
+    await out.reached.promise
+    if (order === 'after sign-out ends') {
+      out.release.resolve(); await leaving
+      change.release.resolve()
+    } else {
+      change.release.resolve()
+      await assert.rejects(pending,/ログイン状態が変わりました/)
+      out.release.resolve(); await leaving
+    }
+    await assert.rejects(pending,/ログイン状態が変わりました/)
+    assert.equal(session.token(),null,'the late token is not stored')
+    assert.ok(issued,'the change did issue a new token')
+    const status = (await app.request('/api/v2/user',{headers:{Authorization:'Bearer '+issued}})).status
+    assert.equal(status,401,'and that session is signed out on the server')
+  })
+}
+
+test('a late 401 about a previous session does not sign out the account signed in since',async t=>{
+  const {app,close} = createHonoApp({dbPath:':memory:',authSecret:testAuthSecret})
+  t.after(close)
+  const reached = Promise.withResolvers<void>(), release = Promise.withResolvers<void>()
+  setup(t,async (url,init)=>{
+    const headers = new Headers(init?.headers)
+    headers.set('Origin','http://localhost')
+    const response = await app.request(url,{...init,headers})
+    if (String(url).endsWith('/list-sessions') && response.status === 401) {
+      reached.resolve()
+      await release.promise
+    }
+    return response
+  })
+  await signUp({username:'first-user',email:'first@example.org',password:'example-password'})
+  const first = session.token()
+  // The first session ends on the server while the list request is on its way.
+  await app.request('/api/auth/sign-out',{method:'POST',headers:{Authorization:'Bearer '+first,Origin:'http://localhost'}})
+  const listing = listSessions()
+  await reached.promise
+  session.end()
+  await signUp({username:'second-user',email:'second@example.org',password:'example-password'})
+  const second = session.token()
+  release.resolve()
+  await assert.rejects(listing,error=>!(error instanceof SessionExpired) && /ログイン状態が変わりました/.test(String(error)))
+  assert.equal(session.token(),second,'the new account stays signed in')
 })

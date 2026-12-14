@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {promisify} from 'node:util'
 import {createApp} from '../server.mts'
+import {authClient, testAuthSecret} from './fixtures/session.mts'
 import type {AddressInfo} from 'node:net'
 
 const run = promisify(execFile)
@@ -26,7 +27,7 @@ const query = (css: string) => 'document.querySelector(' + JSON.stringify(css) +
 const isOpen = '!!' + query(dialog)
 const row = (id: string | number) => '#results [data-react-list] ' + selector('data-task', id)
 
-const server = createApp({dbPath: ':memory:'})
+const server = createApp({dbPath: ':memory:', authSecret: testAuthSecret})
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
@@ -50,8 +51,7 @@ async function json(method: string, path: string, body?: unknown, token?: string
 
 async function createAccount(name: string) {
   const password = randomUUID()
-  await json('POST', '/register', {username: name, email: name + '@example.org', password})
-  const {token} = await json('POST', '/login', {username: name, password})
+  const token = await authClient(origin).signUp({username: name, password})
   return {name, password, token}
 }
 

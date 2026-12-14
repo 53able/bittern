@@ -16,7 +16,7 @@ test('SQLite rolls back the task and its placement together when a column write 
   const board = createViews(ctx)
   const store = createTaskStore(ctx, board.syncTask)
   db.exec(`
-    INSERT INTO users VALUES(1, 'exhibit', 'exhibit@example.org', 'fixture', '2031-01-01');
+    INSERT INTO users (id, username, email, password_hash, created) VALUES(1, 'exhibit', 'exhibit@example.org', 'fixture', '2031-01-01');
     INSERT INTO projects VALUES(1, 1, NULL, '{"title":"Gallery"}');
   `)
   const value = reviseTask({fields: {title: 'Frame'}, schedule: {}}, undefined, false, now())

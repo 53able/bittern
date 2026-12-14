@@ -3,13 +3,16 @@ import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
 import { test, type TestContext } from 'node:test'
 import { createApp } from '../server.mts'
+import { authClient, testAuthSecret } from './fixtures/session.mts'
 
 async function fixture(t: TestContext) {
-  const server = createApp({ dbPath: ':memory:' })
+  const server = createApp({ dbPath: ':memory:', authSecret: testAuthSecret })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())))
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v2`
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const url = origin + '/api/v2'
+  const auth = authClient(origin)
 
   async function call(method: string, path: string, status: number, body?: unknown, token?: string) {
     const headers: Record<string, string> = {}
@@ -27,9 +30,7 @@ async function fixture(t: TestContext) {
   }
 
   async function account(username: string) {
-    const password = 'test fixture password'
-    await call('POST', '/register', 201, { username, password, email: `${username}@example.org` })
-    const { token } = await call('POST', '/login', 200, { username, password })
+    const token = await auth.signUp({ username, password: 'test fixture password' })
     const request = (method: string, path: string, status: number, body?: unknown) => call(method, path, status, body, token)
     const { id } = await request('POST', '/projects', 201, { title: 'Private project' })
     return {

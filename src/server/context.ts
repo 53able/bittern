@@ -1,3 +1,4 @@
+import type { IncomingMessage } from 'node:http'
 import type { DatabaseSync, StatementSync, SQLOutputValue } from 'node:sqlite'
 import type { Task, Project, TaskValue } from '../tasks/model.js'
 export type { Task, Project, TaskValue } from '../tasks/model.js'
@@ -5,7 +6,8 @@ export type { Task, Project, TaskValue } from '../tasks/model.js'
 export type Input = Record<string, unknown>
 export type Row = Record<string, SQLOutputValue>
 export type Reject = (status: number, message: string) => never
-export type Env = { Variables: { ownerId: number, hash: string } }
+// incoming: the Node request, present when served by createApp (absent for app.request).
+export type Env = { Variables: { ownerId: number }, Bindings: { incoming?: IncomingMessage } }
 export interface Page<T> {
   items: T[]
   page: number

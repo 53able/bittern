@@ -134,11 +134,16 @@ test('the build ships full license texts for bundled and runtime dependencies', 
   const file = join(root, 'dist', 'THIRD-PARTY-LICENSES.txt')
   await access(file).catch(() => assert.fail('dist/THIRD-PARTY-LICENSES.txt is missing: run npm run build (npm test does this first)'))
   const notices = await readFile(file, 'utf8')
-  const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-  const lock = JSON.parse(await readFile(join(root, 'package-lock.json'), 'utf8'))
-  for (const name of [...Object.keys(pkg.dependencies), 'scheduler']) {
-    const info = lock.packages['node_modules/' + name]
-    assert.ok(notices.includes(`${name}@${info.version} (${info.license})\n`), name)
+  // Every package installed for production can be loaded at runtime (better-auth pulls
+  // in kysely, jose and others), so the notices must cover the whole production tree.
+  const lock: { packages: Record<string, { version: string, license?: string, dev?: boolean, devOptional?: boolean }> } =
+    JSON.parse(await readFile(join(root, 'package-lock.json'), 'utf8'))
+  const runtime = Object.entries(lock.packages).filter(([path, info]) => path && !info.dev && !info.devOptional)
+  assert.ok(runtime.some(([path]) => path === 'node_modules/scheduler'), 'react-dom\'s scheduler should be a runtime package')
+  for (const [path, info] of runtime) {
+    const name = path.replace(/^.*node_modules\//, '')
+    assert.ok(notices.includes(`${name}@${info.version} (${info.license})\n`),
+      `${name} (${info.license}) is installed for production but missing from THIRD-PARTY-LICENSES.txt`)
   }
   assert.match(notices, /Permission is hereby granted, free of charge/)
 })

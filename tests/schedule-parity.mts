@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
+import { authClient, testAuthSecret } from './fixtures/session.mts'
 
 const referencePort = Number(process.env.BITTERN_SCHEDULE_REFERENCE_PORT ?? 34758)
 const fixture = new URL('../docs/schedule-v2.json', import.meta.url)
@@ -70,7 +71,9 @@ function taskProjection(task: TaskBody, expectedId: number, relativeClock = fals
   }
 }
 
-async function connect(port: number) {
+// Accounts are not part of the recorded trace. Upstream signs up through /api/v2;
+// Bittern moved accounts to /api/auth (specs/019-better-auth).
+async function connect(port: number, upstream = false) {
   let token: string | undefined
   async function request(method: string, path: string, body?: unknown) {
     const response = await fetch(`http://127.0.0.1:${port}/api/v2${path}`, {
@@ -86,11 +89,17 @@ async function connect(port: number) {
   }
   const username = 'schedule' + randomUUID().slice(0, 8)
   const password = randomUUID()
-  const register = await request('POST', '/register', { username, password, email: `${username}@example.org` })
-  assert.equal(register.status, 201)
-  const login = await request('POST', '/login', { username, password })
-  assert.equal(login.status, 200)
-  token = login.data.token
+  if (upstream) {
+    const register = await request('POST', '/register', { username, password, email: `${username}@example.org` })
+    assert.equal(register.status, 201)
+    const login = await request('POST', '/login', { username, password })
+    assert.equal(login.status, 200)
+    token = login.data.token
+  } else {
+    const origin = `http://127.0.0.1:${port}`
+    token = await authClient(origin, (path, init) => fetch(origin + path, { ...init, signal: AbortSignal.timeout(5000), redirect: 'error' }))
+      .signUp({ username, password })
+  }
   assert.equal(typeof token, 'string')
   return request
 }
@@ -185,14 +194,14 @@ if (process.argv.includes('--record')) {
   const response = await fetch(`http://127.0.0.1:${referencePort}/api/v1/info`, { signal: AbortSignal.timeout(5000) })
   assert.equal(response.status, 200)
   assert.equal((await response.json()).version, 'v2.8.0')
-  const request = await connect(referencePort)
+  const request = await connect(referencePort, true)
   const first = await exercise(request)
   assert.deepEqual(await exercise(request), first)
   writeFileSync(fixture, JSON.stringify(first, null, 2) + '\n')
   console.log(`${first.length} scheduling responses recorded twice against Vikunja v2.8.0`)
 } else {
   const { createApp } = await import('../server.mts')
-  const server = createApp({ dbPath: ':memory:' })
+  const server = createApp({ dbPath: ':memory:', authSecret: testAuthSecret })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   try {

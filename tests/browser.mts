@@ -1,12 +1,13 @@
 // Requires agent-browser and an isolated, short-lived server.
 import {readFile} from 'node:fs/promises'
 import {once} from 'node:events'
-import {randomUUID} from 'node:crypto'
+import {randomBytes,randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {createApp} from '../server.mts'
+import {totp} from './fixtures/session.mts'
 import type {AddressInfo} from 'node:net'
 
-const server=createApp({dbPath:':memory:'})
+const server=createApp({dbPath:':memory:',authSecret:randomBytes(32).toString('base64url')})
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
 const origin='http://127.0.0.1:'+(server.address() as AddressInfo).port
@@ -18,6 +19,15 @@ async function call(method: string,path: string,body?: unknown){
   assert(r.ok)
   return r.json()
 }
+// /api/auth is better-auth: same-origin like the page, Bearer token in set-auth-token.
+async function auth(path: string,body: unknown,bearer?: string){
+  const headers: Record<string,string>={'Content-Type':'application/json',Origin:origin}
+  if(bearer)headers.Authorization='Bearer '+bearer
+  const r=await fetch(origin+'/api/auth'+path,{method:'POST',headers,body:JSON.stringify(body)})
+  assert(r.ok,path+' '+r.status+' '+await r.clone().text())
+  return {data:await r.json(),token:r.headers.get('set-auth-token') ?? ''}
+}
+// RFC 6238 TOTP (SHA-1, 30 s, 6 digits), as an authenticator app computes it.
 // Run browser commands asynchronously so the HTTP server can serve the page.
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
@@ -42,8 +52,7 @@ async function checkBrand() {
 }
 const list = '#results [data-react-list]'
 try{
-  await call('POST','/register',{username,password,email:username+'@example.org'})
-  token=(await call('POST','/login',{username,password})).token
+  token=(await auth('/sign-up/email',{username,name:username,password,email:username+'@example.org'})).token
   const [inbox]=(await call('GET','/projects')).items
   await call('PATCH','/projects/'+inbox.id,{is_archived:true})
   const p=await call('POST','/projects',{title:'Active'})
@@ -155,6 +164,41 @@ try{
   console.log('PASS weekly rollover, relative reminder and notification inbox')
   console.log('PASS custom column, persisted board move, file upload')
   console.log('PASS edit preservation, concurrent priority update and archived Inbox routing')
+
+  // Sign-out from the page revokes the Bearer token on the server (specs/019-better-auth).
+  const {stdout:held}=await browser('eval','sessionStorage.getItem("token")')
+  const pageToken=JSON.parse(held.trim())
+  assert.equal((await fetch(origin+'/api/v2/user',{headers:{Authorization:'Bearer '+pageToken}})).status,200)
+  await browser('press','Escape')
+  await browser('wait','--fn','!document.querySelector("dialog[open]")','--timeout','3000')
+  await browser('click','#logout')
+  await browser('wait','#login [name=username]')
+  assert.equal((await fetch(origin+'/api/v2/user',{headers:{Authorization:'Bearer '+pageToken}})).status,401)
+  console.log('PASS sign-out from the page revokes the token')
+
+  const newcomer='new'+randomUUID().slice(0,8)
+  await browser('click','#switch')
+  await browser('fill','[name=username]',newcomer)
+  await browser('fill','[name=email]',newcomer+'@example.org')
+  await browser('fill','[name=password]',password)
+  await browser('click','#login .primary')
+  await browser('wait','--fn',`document.querySelector('#account')?.textContent === ${JSON.stringify(newcomer)}`,'--timeout','5000')
+  await browser('click','#logout')
+  await browser('wait','#login [name=username]')
+  console.log('PASS registration from the page signs the new account in')
+
+  const guarded='totp'+randomUUID().slice(0,8)
+  const guardedToken=(await auth('/sign-up/email',{username:guarded,name:guarded,password,email:guarded+'@example.org'})).token
+  const enabled=await auth('/two-factor/enable',{password},guardedToken)
+  await auth('/two-factor/verify-totp',{code:totp(enabled.data.totpURI)},guardedToken)
+  await browser('fill','[name=username]',guarded)
+  await browser('fill','[name=password]',password)
+  await browser('click','#login .primary')
+  await browser('wait','#code')
+  await browser('fill','#code',totp(enabled.data.totpURI))
+  await browser('click','#login .primary')
+  await browser('wait','--fn',`document.querySelector('#account')?.textContent === ${JSON.stringify(guarded)}`,'--timeout','5000')
+  console.log('PASS two-factor sign-in asks for the authenticator code after the password')
 }finally{
   await browser('close').catch(()=>{})
   server.close()

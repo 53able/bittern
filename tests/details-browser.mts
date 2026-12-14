@@ -7,10 +7,11 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {createApp} from '../server.mts'
+import {authClient, testAuthSecret} from './fixtures/session.mts'
 import type {AddressInfo} from 'node:net'
 
 const run = promisify(execFile)
-const server = createApp({dbPath:':memory:'})
+const server = createApp({dbPath:':memory:',authSecret:testAuthSecret})
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
@@ -32,8 +33,7 @@ async function api(method: string, path: string, body?: unknown) {
 }
 
 try {
-  await api('POST', '/register', {username, email: username + '@example.org', password})
-  token = (await api('POST', '/login', {username, password})).token
+  token = await authClient(origin).signUp({username, password})
   const project = (await api('GET', '/projects')).items[0]
   const path = '/projects/' + project.id + '/tasks'
   const task = await api('POST', path, {title:'Main'})

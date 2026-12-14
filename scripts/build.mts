@@ -87,8 +87,13 @@ async function buildGlassUtilities() {
 // Minification drops most of them, so collect the full texts for everything
 // bundled into the browser app and everything the server loads at runtime.
 function writeThirdPartyLicenses(metafile: Metafile, target: string) {
-  const packages = new Map(Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).dependencies ?? {})
-    .map(name => [resolve('node_modules', name), name]))
+  // The server loads transitive production packages too (better-auth uses kysely,
+  // jose and others), so list every non-dev package from the lockfile.
+  const lock: {packages: Record<string, {dev?: boolean, devOptional?: boolean}>} =
+    JSON.parse(readFileSync('package-lock.json', 'utf8'))
+  const packages = new Map(Object.entries(lock.packages)
+    .filter(([path, info]) => path && !info.dev && !info.devOptional && existsSync(path))
+    .map(([path]) => [resolve(path), path.replace(/^.*node_modules\//, '')]))
   packages.set(resolve('node_modules/tailwindcss'), 'tailwindcss')
   for (const file of Object.keys(metafile.inputs)) {
     // Use the innermost node_modules segment so nested copies are listed too.

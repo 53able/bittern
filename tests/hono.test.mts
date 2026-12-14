@@ -6,11 +6,12 @@ import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 import { createHonoApp } from '#dist/server/app.js'
+import { authClient, testAuthSecret } from './fixtures/session.mts'
 
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'bittern-hono-'))
   const dbPath = join(dir, 'test.db')
-  const {app, close} = createHonoApp({dbPath})
+  const {app, close} = createHonoApp({dbPath, authSecret: testAuthSecret})
   const db = new DatabaseSync(dbPath)
   t.after(() => {
     db.close()
@@ -20,13 +21,9 @@ function fixture(t: TestContext) {
   const request = (path: string, method = 'GET', token?: string | null, data?: unknown) => app.request('/api/v2' + path, {
     method, body: JSON.stringify(data), headers: token ? {Authorization: 'Bearer ' + token} : {},
   })
-  async function register(username: string) {
-    const input = {username, password:'fixture-password', email:username+'@example.org'}
-    assert.equal((await request('/register','POST',null,input)).status, 201)
-    const login = await request('/login','POST',null,input)
-    assert.equal(login.status, 200)
-    return (await login.json()).token
-  }
+  // app.request sees the URL http://localhost/..., so that is the same origin.
+  const auth = authClient('http://localhost', (path, init) => app.request(path, init))
+  const register = (username: string) => auth.signUp({username, password: 'fixture-password'})
   return {request, register, db}
 }
 
@@ -36,7 +33,7 @@ test('Hono request identities are isolated and expired sessions are rejected', a
   const tokens = await Promise.all(names.map(register))
   const users = await Promise.all(tokens.map(async token => (await request('/user','GET',token)).json()))
   assert.deepEqual(users.map(user => user.username), names)
-  db.prepare('UPDATE sessions SET expires = 0 WHERE user_id = ?').run(users[0].id)
+  db.prepare("UPDATE session SET expiresAt = '2000-01-01T00:00:00.000Z' WHERE userId = ?").run(String(users[0].id))
   for (const token of [undefined, tokens[0]]) {
     const r = await request('/user','GET',token)
     assert.equal(r.status, 401)
@@ -64,7 +61,7 @@ test('notification HEAD keeps the old 405 and materializes a due reminder only o
 })
 
 test('Hono publishes the React bundle with the existing static asset contract', async t => {
-  const {app, close} = createHonoApp({dbPath: ':memory:'})
+  const {app, close} = createHonoApp({dbPath: ':memory:', authSecret: testAuthSecret})
   t.after(close)
   const path = '/app.js'
   const bundle = readFileSync(new URL('../dist/web/app.js', import.meta.url), 'utf8')
