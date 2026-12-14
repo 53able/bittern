@@ -175,3 +175,21 @@
 - suggestion: 登録の取り消しは完全な原子性ではない → 既知の制約として spec の Out of Scope と README に書いた。消すこと自体に失敗したときは標準エラーにユーザー id を出す。Inbox のないアカウントもログインとプロジェクト作成はできる（画面は残りのプロジェクトを開く）。
 - suggestion: 再読み込みに失敗すると、古い状態のまま変更ボタンが押せた → 読み込めなかったら変更を止め、「読み込み直す」ボタンを出す。開いたときの読み込み失敗も同じ（再レビュー2回目の N5 も解消）。`tests/account-browser.mts`。
 - 修正後: `npm run check` 112件成功、`docs/*.json` の差分なし、`npm run test:browser` 8本すべて成功（52 PASS）。
+
+## main（Glass Controls, #6）との統合と、その後の改善提案（コミット f45f686）
+競合した6ファイルは、両方の変更を残す形で解いた。
+- `package.json`・`package-lock.json`: `better-auth` と `@ui-sdk/*` の両方を残す。
+- `scripts/build.mts`: 第三者ライセンス一覧は、こちらの「lockfile の本番用パッケージをすべて載せる」方式を残し、main 側の `tailwindcss` の追加を足した。main 側の「`package.json` の直接依存だけ」に戻すと、better-auth の推移的な依存（kysely、jose など）が漏れるため。
+- `tests/provenance.test.mts`: 本番用パッケージすべてを対象にしたまま、main 側の照合方法（版とライセンスの完全一致）に合わせた。
+- `public/style.css`: 設定画面の規則を残し、危険ボタンの枠色は main 側の値に揃えた。
+- `src/web/app.tsx`: 2段目の確認コードの画面とサイドバーの「アカウント設定」を、Glass Controls の部品（`FieldSurface`・`ActionButton`）に載せた。設定画面の中は素の `<button>` のまま（Glass Controls の spec は、ほかの画面にも素のボタンを残している）。
+- 自動で統合された `tests/react-list-browser.mts` に、旧 `/api/v2/login` の呼び出しが残っていたので、`authClient().signIn` に直した。
+- 改善提案: ログアウトの通信に失敗したら、端末のトークンを先に消してから警告を出す。設定画面は、初回と開き直したときの読み込みが終わるまで変更を止める（古い読み込みが新しい画面のロックを解かないよう、読み込みに番号を付ける）。
+
+## レビュー対応（統合後の再レビュー: APPROVE、改善提案 4）
+利用者の指示で4件すべて対応した。
+- ログアウト失敗の警告が4秒で消えていた → 通常の通知とは別に、閉じるまで残る警告（`#sign-out-warning`）にした。次のログインをまたいで残り、「アカウント設定」の「ログイン中の端末」で残ったセッションをログアウトするよう案内する。`tests/account-browser.mts` で、4秒後も残ること、ログインをまたいで残ること、閉じると消えることを確かめる。
+- PR #7 の本文を、現在の件数・コミット・統合とレビュー対応に合わせて書き直した。
+- この記録に、統合時の判断（上の節）とこの回の対応を足した。
+- spec の番号が `018-glass-controls` と重なっていた → 先に main に入った Glass Controls を 018 のままにし、こちらを `specs/019-better-auth` に変えた（Spec approver の 53able が指示）。移行前の写しの名前も `pre-019-…` に変えた。どちらもまだ main に入っていないので、既存の環境への影響はない。過去のコミットメッセージの「spec 018」はそのまま。
+- 修正後: `npm run check` 113件成功、`docs/*.json` の差分なし、`npm run test:browser` 8本すべて成功（57 PASS）。
